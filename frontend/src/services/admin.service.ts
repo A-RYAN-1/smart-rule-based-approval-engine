@@ -1,5 +1,6 @@
 import api, { unwrap, RawAllRequests, RawRecord } from '@/lib/api';
 import { Holiday, ApprovalRule, StatusDistribution, RequestTypeReport, LeaveRequest, ExpenseRequest, DiscountRequest, DashboardSummary } from '@/types';
+import { RuleChange } from '@/lib/ruleHistory';
 import { transformHoliday, transformApprovalRule, transformLeaveRequest, transformExpenseRequest, transformDiscountRequest } from '@/lib/transformers';
 
 /** A proposed rule from the drafting endpoint. Nothing is saved until confirmed. */
@@ -83,6 +84,12 @@ export const adminService = {
             values,
         });
         return unwrap<RuleDryRun>(response.data);
+    },
+
+    async getRuleHistory(limit = 20, offset = 0): Promise<RuleChange[]> {
+        const response = await api.get<unknown>(`/admin/rules/history?limit=${limit}&offset=${offset}`);
+        const data = unwrap<RuleChange[]>(response.data);
+        return Array.isArray(data) ? data : [];
     },
 
     async deleteRule(id: number): Promise<void> {

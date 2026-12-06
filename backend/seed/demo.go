@@ -50,7 +50,7 @@ FROM (VALUES
 JOIN grades g ON g.name = r.grade_name`
 
 // ResetDemoRules puts the default rules back, so whatever a visitor did
-// with the public admin login is undone by the next daily cron run.
+// with the public admin login, rule history included, is undone by the next daily cron run.
 func ResetDemoRules(ctx context.Context, db interfaces.DB) error {
 	tx, err := db.Begin(ctx)
 	if err != nil {
@@ -58,6 +58,10 @@ func ResetDemoRules(ctx context.Context, db interfaces.DB) error {
 	}
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, "DELETE FROM rules"); err != nil {
+		return err
+	}
+	// The history of the visitors' edits goes with them; it would describe rules that no longer exist.
+	if _, err := tx.Exec(ctx, "DELETE FROM rule_changes"); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, defaultRules); err != nil {

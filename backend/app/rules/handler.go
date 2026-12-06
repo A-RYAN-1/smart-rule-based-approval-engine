@@ -10,6 +10,7 @@ import (
 	"github.com/ankita-advitot/rule_based_approval_engine/models"
 	"github.com/ankita-advitot/rule_based_approval_engine/pkg/apperrors"
 	"github.com/ankita-advitot/rule_based_approval_engine/pkg/response"
+	"github.com/ankita-advitot/rule_based_approval_engine/pkg/utils"
 
 	"github.com/gin-gonic/gin"
 )
@@ -38,7 +39,7 @@ func (h *RuleHandler) CreateRule(c *gin.Context) {
 		return
 	}
 
-	ctx := c.Request.Context()
+	ctx := utils.WithActor(c.Request.Context(), c.GetInt64("user_id"))
 	if err := h.ruleService.CreateRule(ctx, role, rule); err != nil {
 		handleRuleError(c, err, nil)
 		return
@@ -84,7 +85,7 @@ func (h *RuleHandler) UpdateRule(c *gin.Context) {
 		return
 	}
 
-	ctx := c.Request.Context()
+	ctx := utils.WithActor(c.Request.Context(), c.GetInt64("user_id"))
 	if err := h.ruleService.UpdateRule(ctx, role, ruleID, rule); err != nil {
 		handleRuleError(c, err, nil)
 		return
@@ -107,7 +108,7 @@ func (h *RuleHandler) DeleteRule(c *gin.Context) {
 		return
 	}
 
-	ctx := c.Request.Context()
+	ctx := utils.WithActor(c.Request.Context(), c.GetInt64("user_id"))
 	if err := h.ruleService.DeleteRule(ctx, role, ruleID); err != nil {
 		handleRuleError(c, err, nil)
 		return

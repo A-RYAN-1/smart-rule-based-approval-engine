@@ -19,14 +19,10 @@ const (
 		 FROM rules 
 		 WHERE request_type=$1 AND grade_id=$2 AND active=true
 		 LIMIT 1`
+	// rules has no unique index on (request_type, grade_id), so create is a locked
+	// lookup followed by an update or an insert, not ON CONFLICT.
 	ruleQueryCreate = `INSERT INTO rules (request_type, condition, action, grade_id, active)
 		 VALUES ($1, $2, $3, $4, $5)
-		 ON CONFLICT (request_type, grade_id)
-		 DO UPDATE SET
-		 	condition  = EXCLUDED.condition,
-		 	action     = EXCLUDED.action,
-		 	active     = EXCLUDED.active,
-		 	updated_at = NOW()
 		 RETURNING id`
 	ruleQueryGetAll = `SELECT id, request_type, condition, action, grade_id, active
 		 FROM rules`
@@ -87,21 +83,18 @@ func (r *ruleRepository) Create(ctx context.Context, rule *models.Rule) error {
 	}
 
 	return r.inTx(ctx, func(tx interfaces.Tx) error {
-		_, before, err := snapshot(ctx, tx, ruleQuerySnapshotByKey, rule.RequestType, rule.GradeID)
+		id, before, err := snapshot(ctx, tx, ruleQuerySnapshotByKey, rule.RequestType, rule.GradeID)
 		if err != nil {
 			return err
 		}
 
-		var id int64
-		err = tx.QueryRow(
-			ctx,
-			ruleQueryCreate,
-			rule.RequestType,
-			conditionJSON,
-			rule.Action,
-			rule.GradeID,
-			rule.Active,
-		).Scan(&id)
+		if before != nil {
+			_, err = tx.Exec(ctx, ruleQueryUpdate,
+				rule.RequestType, conditionJSON, rule.Action, rule.GradeID, rule.Active, id)
+		} else {
+			err = tx.QueryRow(ctx, ruleQueryCreate,
+				rule.RequestType, conditionJSON, rule.Action, rule.GradeID, rule.Active).Scan(&id)
+		}
 		if err != nil {
 			return utils.MapPgError(err)
 		}

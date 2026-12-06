@@ -291,6 +291,14 @@ func TestMainFlow(t *testing.T) {
 	if code, _ := call("DELETE", "/api/admin/rules/999999", admin, nil); code == http.StatusOK || len(history()) != 3 {
 		t.Fatalf("deleting a missing rule must fail and write no history")
 	}
+	// Creating a rule for a type and grade that already has one replaces it and is recorded as an update.
+	newRule["condition"] = map[string]any{"max_days": 1}
+	if code, out := call("POST", "/api/admin/rules", admin, newRule); code != http.StatusCreated {
+		t.Fatalf("create over an existing rule: %d %v", code, out)
+	}
+	if rows = history(); len(rows) != 4 || rows[0]["change_type"] != "UPDATED" || countRules() != 9 {
+		t.Fatalf("history after create over existing: %v, rules %d", rows, countRules())
+	}
 
 	// Leave counts working days: Friday 2031-05-02 to Monday 2031-05-05.
 	workingDays := func(from, to string) int {

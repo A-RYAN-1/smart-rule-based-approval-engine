@@ -31,8 +31,8 @@ const App = () => (
       <AuthProvider>
         <Toaster />
         <Sonner />
-        {/* startTransition keeps the current page on screen while the next page's chunk loads. */}
-        <BrowserRouter future={{ v7_startTransition: true }}>
+        {/* Router 7 wraps navigation in startTransition, so the current page stays on screen while the next chunk loads. */}
+        <BrowserRouter>
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />

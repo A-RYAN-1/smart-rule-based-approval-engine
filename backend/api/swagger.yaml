@@ -345,6 +345,28 @@ components:
           description: Values to try (days, amount or percent), each above zero.
           items: { type: number }
 
+    RuleChange:
+      type: object
+      properties:
+        id: { type: integer }
+        rule_id: { type: integer }
+        request_type: { type: string, enum: [LEAVE, EXPENSE, DISCOUNT] }
+        grade_id: { type: integer }
+        change_type: { type: string, enum: [CREATED, UPDATED, DELETED] }
+        before:
+          type: object
+          nullable: true
+          description: The rule before the change; null for CREATED.
+          additionalProperties: true
+        after:
+          type: object
+          nullable: true
+          description: The rule after the change; null for DELETED.
+          additionalProperties: true
+        changed_by: { type: integer, nullable: true }
+        changed_by_name: { type: string, description: Empty when the account no longer exists. }
+        changed_at: { type: string, format: date-time }
+
     RuleDryRun:
       type: object
       properties:
@@ -1301,6 +1323,38 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Envelope' }
+
+  /api/admin/rules/history:
+    get:
+      tags: [Admin]
+      summary: Who changed which rule, and when
+      description: |
+        The audit trail of rule edits, newest first: one row per create, update or delete, with the
+        rule as it was before and after and the admin who made the change. A save that changes
+        nothing writes no row. History of a deleted rule is kept.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200':
+          description: Rule changes, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/RuleChange' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api/admin/rules/{id}:
     put:

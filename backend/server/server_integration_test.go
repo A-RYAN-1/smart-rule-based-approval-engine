@@ -237,6 +237,69 @@ func TestMainFlow(t *testing.T) {
 		t.Fatalf("rules after demo reset = %d, want %d (9 defaults)", after, before)
 	}
 
+	// Rule history: every edit through the API leaves one row with the admin, before and after.
+	history := func() []map[string]any {
+		t.Helper()
+		code, out := call("GET", "/api/admin/rules/history?limit=50", admin, nil)
+		if code != http.StatusOK {
+			t.Fatalf("rule history: %d %v", code, out)
+		}
+		var rows []map[string]any
+		for _, r := range out["data"].([]any) {
+			rows = append(rows, r.(map[string]any))
+		}
+		return rows
+	}
+	if rows := history(); len(rows) != 0 {
+		t.Fatalf("history after the demo reset has %d rows, want 0", len(rows))
+	}
+	if code, _ := call("GET", "/api/admin/rules/history", demoEmployee, nil); code != http.StatusForbidden {
+		t.Fatalf("employee reading rule history: %d, want 403", code)
+	}
+	newRule := map[string]any{"request_type": "LEAVE", "grade_id": 1, "action": "AUTO_APPROVE", "active": true,
+		"condition": map[string]any{"max_days": 2}}
+	var ruleID int64
+	if err := app.Pool.QueryRow(context.Background(),
+		"SELECT id FROM rules WHERE request_type='LEAVE' AND grade_id=1").Scan(&ruleID); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := call("PUT", fmt.Sprintf("/api/admin/rules/%d", ruleID), admin, newRule); code != http.StatusOK {
+		t.Fatalf("update rule: %d %v", code, out)
+	}
+	// Saving the same rule again changes nothing and writes no row.
+	if code, out := call("PUT", fmt.Sprintf("/api/admin/rules/%d", ruleID), admin, newRule); code != http.StatusOK {
+		t.Fatalf("repeat update: %d %v", code, out)
+	}
+	rows := history()
+	if len(rows) != 1 || rows[0]["change_type"] != "UPDATED" || rows[0]["changed_by_name"] == "" {
+		t.Fatalf("history after one real edit: %v", rows)
+	}
+	if rows[0]["before"].(map[string]any)["condition"].(map[string]any)["max_days"] != float64(3) ||
+		rows[0]["after"].(map[string]any)["condition"].(map[string]any)["max_days"] != float64(2) {
+		t.Fatalf("before/after limits wrong: %v", rows[0])
+	}
+	if code, out := call("DELETE", fmt.Sprintf("/api/admin/rules/%d", ruleID), admin, nil); code != http.StatusOK {
+		t.Fatalf("delete rule: %d %v", code, out)
+	}
+	if code, out := call("POST", "/api/admin/rules", admin, newRule); code != http.StatusCreated {
+		t.Fatalf("create rule: %d %v", code, out)
+	}
+	rows = history()
+	if len(rows) != 3 || rows[0]["change_type"] != "CREATED" || rows[1]["change_type"] != "DELETED" || rows[1]["after"] != nil {
+		t.Fatalf("history after delete and create: %v", rows)
+	}
+	if code, _ := call("DELETE", "/api/admin/rules/999999", admin, nil); code == http.StatusOK || len(history()) != 3 {
+		t.Fatalf("deleting a missing rule must fail and write no history")
+	}
+	// Creating a rule for a type and grade that already has one replaces it and is recorded as an update.
+	newRule["condition"] = map[string]any{"max_days": 1}
+	if code, out := call("POST", "/api/admin/rules", admin, newRule); code != http.StatusCreated {
+		t.Fatalf("create over an existing rule: %d %v", code, out)
+	}
+	if rows = history(); len(rows) != 4 || rows[0]["change_type"] != "UPDATED" || countRules() != 9 {
+		t.Fatalf("history after create over existing: %v, rules %d", rows, countRules())
+	}
+
 	// Leave counts working days: Friday 2031-05-02 to Monday 2031-05-05.
 	workingDays := func(from, to string) int {
 		t.Helper()

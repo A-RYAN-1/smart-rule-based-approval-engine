@@ -31,6 +31,7 @@ import { RequestType, ApprovalRule, RuleCondition } from '@/types';
 import { Navigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { RuleDrafter } from '@/components/RuleDrafter';
+import { RuleHistory } from '@/components/RuleHistory';
 
 export default function RulesManagementPage() {
   const { user } = useAuth();
@@ -337,6 +338,8 @@ export default function RulesManagementPage() {
             </CardContent>
           </Card>
         ))}
+
+        <RuleHistory />
 
         {/* Add/Edit Rule Dialog */}
         <Dialog open={isAddDialogOpen || isEditDialogOpen} onOpenChange={(open) => {

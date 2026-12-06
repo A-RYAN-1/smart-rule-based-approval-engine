@@ -1,13 +1,17 @@
 package repositories
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/ankita-advitot/rule_based_approval_engine/interfaces"
 	"github.com/ankita-advitot/rule_based_approval_engine/models"
 	"github.com/ankita-advitot/rule_based_approval_engine/pkg/apperrors"
 	"github.com/ankita-advitot/rule_based_approval_engine/pkg/utils"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -15,14 +19,11 @@ const (
 		 FROM rules 
 		 WHERE request_type=$1 AND grade_id=$2 AND active=true
 		 LIMIT 1`
+	// rules has no unique index on (request_type, grade_id), so create is a locked
+	// lookup followed by an update or an insert, not ON CONFLICT.
 	ruleQueryCreate = `INSERT INTO rules (request_type, condition, action, grade_id, active)
 		 VALUES ($1, $2, $3, $4, $5)
-		 ON CONFLICT (request_type, grade_id)
-		 DO UPDATE SET
-		 	condition  = EXCLUDED.condition,
-		 	action     = EXCLUDED.action,
-		 	active     = EXCLUDED.active,
-		 	updated_at = NOW()`
+		 RETURNING id`
 	ruleQueryGetAll = `SELECT id, request_type, condition, action, grade_id, active
 		 FROM rules`
 	ruleQueryUpdate = `UPDATE rules
@@ -33,6 +34,15 @@ const (
 		     active=$5
 		 WHERE id=$6`
 	ruleQueryDelete = `DELETE FROM rules WHERE id=$1`
+
+	// The rule as the audit trail stores it. FOR UPDATE keeps a second admin's edit
+	// from slipping between the snapshot and the write.
+	ruleSnapshot = `jsonb_build_object('request_type', request_type, 'condition', condition,
+		 'action', action, 'grade_id', grade_id, 'active', active)`
+	ruleQuerySnapshotByID  = `SELECT id, ` + ruleSnapshot + ` FROM rules WHERE id=$1 FOR UPDATE`
+	ruleQuerySnapshotByKey = `SELECT id, ` + ruleSnapshot + ` FROM rules WHERE request_type=$1 AND grade_id=$2 FOR UPDATE`
+	ruleQueryInsertChange  = `INSERT INTO rule_changes (rule_id, request_type, grade_id, change_type, before, after, changed_by)
+		 VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, 0))`
 )
 
 type ruleRepository struct {
@@ -72,17 +82,34 @@ func (r *ruleRepository) Create(ctx context.Context, rule *models.Rule) error {
 		return apperrors.ErrInvalidConditionJSON
 	}
 
-	_, err = r.db.Exec(
-		ctx,
-		ruleQueryCreate,
-		rule.RequestType,
-		conditionJSON,
-		rule.Action,
-		rule.GradeID,
-		rule.Active,
-	)
+	return r.inTx(ctx, func(tx interfaces.Tx) error {
+		id, before, err := snapshot(ctx, tx, ruleQuerySnapshotByKey, rule.RequestType, rule.GradeID)
+		if err != nil {
+			return err
+		}
 
-	return utils.MapPgError(err)
+		if before != nil {
+			_, err = tx.Exec(ctx, ruleQueryUpdate,
+				rule.RequestType, conditionJSON, rule.Action, rule.GradeID, rule.Active, id)
+		} else {
+			err = tx.QueryRow(ctx, ruleQueryCreate,
+				rule.RequestType, conditionJSON, rule.Action, rule.GradeID, rule.Active).Scan(&id)
+		}
+		if err != nil {
+			return utils.MapPgError(err)
+		}
+
+		_, after, err := snapshot(ctx, tx, ruleQuerySnapshotByID, id)
+		if err != nil {
+			return err
+		}
+
+		changeType := "CREATED"
+		if before != nil {
+			changeType = "UPDATED"
+		}
+		return recordChange(ctx, tx, id, rule.RequestType, rule.GradeID, changeType, before, after)
+	})
 }
 
 func (r *ruleRepository) GetAll(ctx context.Context) ([]models.Rule, error) {
@@ -125,42 +152,100 @@ func (r *ruleRepository) Update(ctx context.Context, ruleID int64, rule *models.
 		return apperrors.ErrInvalidConditionJSON
 	}
 
-	cmd, err := r.db.Exec(
-		ctx,
-		ruleQueryUpdate,
-		rule.RequestType,
-		conditionJSON,
-		rule.Action,
-		rule.GradeID,
-		rule.Active,
-		ruleID,
-	)
+	return r.inTx(ctx, func(tx interfaces.Tx) error {
+		_, before, err := snapshot(ctx, tx, ruleQuerySnapshotByID, ruleID)
+		if err != nil {
+			return err
+		}
+		if before == nil {
+			return apperrors.ErrNoRuleFound
+		}
 
-	if err != nil {
-		return utils.MapPgError(err)
-	}
+		if _, err := tx.Exec(
+			ctx,
+			ruleQueryUpdate,
+			rule.RequestType,
+			conditionJSON,
+			rule.Action,
+			rule.GradeID,
+			rule.Active,
+			ruleID,
+		); err != nil {
+			return utils.MapPgError(err)
+		}
 
-	if cmd.RowsAffected() == 0 {
-		return apperrors.ErrNoRuleFound
-	}
-
-	return nil
+		_, after, err := snapshot(ctx, tx, ruleQuerySnapshotByID, ruleID)
+		if err != nil {
+			return err
+		}
+		return recordChange(ctx, tx, ruleID, rule.RequestType, rule.GradeID, "UPDATED", before, after)
+	})
 }
 
 func (r *ruleRepository) Delete(ctx context.Context, ruleID int64) error {
-	cmd, err := r.db.Exec(
-		ctx,
-		ruleQueryDelete,
-		ruleID,
-	)
+	return r.inTx(ctx, func(tx interfaces.Tx) error {
+		_, before, err := snapshot(ctx, tx, ruleQuerySnapshotByID, ruleID)
+		if err != nil {
+			return err
+		}
+		if before == nil {
+			return apperrors.ErrRuleNotFoundForDelete
+		}
 
+		if _, err := tx.Exec(ctx, ruleQueryDelete, ruleID); err != nil {
+			return utils.MapPgError(err)
+		}
+
+		var snap struct {
+			RequestType string `json:"request_type"`
+			GradeID     int64  `json:"grade_id"`
+		}
+		if err := json.Unmarshal(before, &snap); err != nil {
+			return apperrors.ErrDatabase
+		}
+		return recordChange(ctx, tx, ruleID, snap.RequestType, snap.GradeID, "DELETED", before, nil)
+	})
+}
+
+// inTx runs fn in one transaction, so a rule write and its audit row succeed or fail together.
+func (r *ruleRepository) inTx(ctx context.Context, fn func(tx interfaces.Tx) error) error {
+	tx, err := r.db.Begin(ctx)
 	if err != nil {
+		return apperrors.ErrTransactionBegin
+	}
+	defer tx.Rollback(ctx)
+
+	if err := fn(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return apperrors.ErrDatabase
+	}
+	return nil
+}
+
+// snapshot returns the locked rule as JSON, or nil when no rule matches.
+func snapshot(ctx context.Context, tx interfaces.Tx, query string, args ...any) (int64, []byte, error) {
+	var id int64
+	var doc []byte
+	err := tx.QueryRow(ctx, query, args...).Scan(&id, &doc)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil, nil
+	}
+	if err != nil {
+		return 0, nil, utils.MapPgError(err)
+	}
+	return id, doc, nil
+}
+
+// recordChange writes the audit row. A save that changed nothing writes none.
+func recordChange(ctx context.Context, tx interfaces.Tx, ruleID int64, requestType string, gradeID int64, changeType string, before, after []byte) error {
+	if before != nil && bytes.Equal(before, after) {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, ruleQueryInsertChange,
+		ruleID, requestType, gradeID, changeType, before, after, utils.ActorFrom(ctx)); err != nil {
 		return utils.MapPgError(err)
 	}
-
-	if cmd.RowsAffected() == 0 {
-		return apperrors.ErrRuleNotFoundForDelete
-	}
-
 	return nil
 }

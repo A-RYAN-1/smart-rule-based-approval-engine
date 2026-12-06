@@ -36,7 +36,7 @@
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-11-21 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
+<p align="center"><sub>Last updated: 2026-12-06 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
 
 ---
 
@@ -106,6 +106,9 @@ whatever a visitor changes with the admin account is undone. You can also sign u
     <td colspan="2"><img src="docs/images/admin-rule-draft.png" alt="A drafted rule shown as a before and after, a Test before saving step with three typed values and their decisions, and Confirm and save and Discard buttons"><p align="center"><sub>Admin: a sentence becomes a draft (expense limit for grade 1, 5000 to 8000); Test before saving decides typed values and recent requests under the saved rule and the draft; nothing is saved until Confirm</sub></p></td>
   </tr>
   <tr>
+    <td colspan="2"><img src="docs/images/admin-rule-history.png" alt="Rules page, Change history card: each entry names the admin, the rule and the limit before and after, with the time"><p align="center"><sub>Admin: who changed which limit, newest first, from the audit rows written with each rule edit</sub></p></td>
+  </tr>
+  <tr>
     <td colspan="2"><img src="docs/images/api-docs.png" alt="Swagger UI at /api/docs listing the operations, auth and leave endpoints of the API"><p align="center"><sub>The API reference at /api/docs, served by the app and checked against its routes</sub></p></td>
   </tr>
 </table>
@@ -136,6 +139,10 @@ whatever a visitor changes with the admin account is undone. You can also sign u
   within the limit of 3 days set by rule #7", or "Sent to a person: 10 days is over the limit of 3 days set by
   rule #7". The limit is stored when the request is filed, so editing a rule later does not rewrite the
   history. Shown to the employee and to the approver; see [docs/decision-explanation.md](docs/decision-explanation.md).
+- **Rule change history**: every rule create, update and delete writes a row with the admin, the time and the
+  rule before and after, in the same transaction as the change; a save that changes nothing writes none.
+  `GET /api/admin/rules/history` (admin only, paged) feeds a Change history card at the end of the rules
+  page ("largest amount: 5000 rupees to 8000 rupees"). See [docs/rule-history.md](docs/rule-history.md).
 - **API reference**: Swagger UI at `/api/docs` and the OpenAPI 3 document at `/api/docs/openapi.yaml`,
   written from the handlers and the real responses (the response envelope, roles, statuses, error
   codes). A test compares the document with the registered routes in both directions, so a new route
@@ -386,11 +393,18 @@ runs the nightly job in-process.
 - The dry run replays the newest 200 requests of a grade as they were asked, so it shows what the rule
   would have decided then; it does not model balances, overlap or approver rules, and a grade with no
   history shows only the typed values.
+- The history records edits made through the API only. The public demo's daily reset rewrites the default
+  rules directly and clears the history with them (checked live 2026-12-06: two edits and an identical
+  save left two rows). The card shows the newest 20 entries; it has no export and no undo.
+- Rules have no unique index on request type and grade, so two admins creating the same rule at the same
+  moment could leave two rows; the create path locks the existing rule but cannot lock one that is not there yet.
 - Requests made before 2026-10-22 keep the calendar-day count they were applied with.
 - Requests filed before 2026-11-21 have no stored limit, so their explanation names the rule and says the limit
   was not recorded (checked on the demo, 2026-11-21). The explanation is on the requester's own lists and
   the combined pending list; the per-type pending lists do not carry it.
 - Lighthouse and accessibility checks cover the sign-in page only; the pages behind login have not been audited.
+  At 390 px wide the fixed sidebar leaves about 70 px for the page (measured 2026-12-06), so the app is built
+  for desktop widths today.
 - The API reference describes status codes and field names from the handlers and the demo's real
   responses (2026-11-13), not generated examples. The three `/my` list routes always return the first
   10 rows; use `/api/my-requests?type=` for paging. Swagger UI loads its script and styles from
@@ -400,6 +414,7 @@ runs the nightly job in-process.
 **Planned**
 
 - [ ] Audit the pages behind login for accessibility and performance
+- [ ] Responsive layout: collapse the sidebar on narrow screens
 
 ## Contributors
 

@@ -40,6 +40,8 @@ tags:
   - name: Reports
   - name: Admin
     description: Rules, holidays and reports; admin only
+  - name: Organisation
+    description: Departments, designations, the employee master and the reporting tree. Every row belongs to the company in the token.
 
 security:
   - BearerAuth: []
@@ -98,6 +100,17 @@ components:
           schema: { $ref: '#/components/schemas/Envelope' }
     NotFound:
       description: No such request, rule or holiday
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
+
+    Conflict:
+      description: The change collides with existing data (duplicate, reporting loop, active reports)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
+    Unprocessable:
+      description: The input is well formed but refers to something that does not exist or breaks a rule (unknown manager, future date, inactive manager)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Envelope' }
@@ -468,6 +481,78 @@ components:
         type_report:
           type: array
           items: { $ref: '#/components/schemas/RequestTypeReport' }
+
+    Named:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+
+    Employee:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [EMPLOYEE, MANAGER, HR, CXO, ADMIN] }
+        status: { type: string, enum: [ACTIVE, INACTIVE] }
+        employee_code: { type: string, nullable: true }
+        grade_id: { type: integer, format: int64 }
+        department_id: { type: integer, format: int64, nullable: true }
+        designation_id: { type: integer, format: int64, nullable: true }
+        manager_id: { type: integer, format: int64, nullable: true }
+        joined_on: { type: string, format: date, nullable: true }
+        exit_on: { type: string, format: date, nullable: true }
+
+    NewEmployee:
+      type: object
+      required: [name, email, password, role, grade_id, joined_on]
+      properties:
+        name: { type: string, maxLength: 150 }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8, maxLength: 72 }
+        role: { type: string, enum: [EMPLOYEE, MANAGER, HR, CXO, ADMIN], description: HR may create EMPLOYEE and MANAGER; only an ADMIN creates the others }
+        grade_id: { type: integer, format: int64 }
+        employee_code: { type: string, maxLength: 30 }
+        department_id: { type: integer, format: int64 }
+        designation_id: { type: integer, format: int64 }
+        manager_id: { type: integer, format: int64 }
+        joined_on: { type: string, format: date }
+
+    EmployeeUpdate:
+      type: object
+      description: Only the fields present change.
+      properties:
+        name: { type: string }
+        employee_code: { type: string }
+        grade_id: { type: integer, format: int64 }
+        department_id: { type: integer, format: int64 }
+        designation_id: { type: integer, format: int64 }
+        status: { type: string, enum: [ACTIVE, INACTIVE] }
+        exit_on: { type: string, format: date }
+
+    ManagerMove:
+      type: object
+      required: [effective_from]
+      properties:
+        manager_id: { type: integer, format: int64, nullable: true, description: Null makes the employee a top of the tree }
+        effective_from: { type: string, format: date, description: Not in the future, and after the start of the current assignment }
+
+    ManagerRecord:
+      type: object
+      properties:
+        manager_id: { type: integer, format: int64, nullable: true }
+        effective_from: { type: string, format: date-time }
+        effective_to: { type: string, format: date-time, nullable: true }
+        changed_by: { type: integer, format: int64, nullable: true }
+
+    TreeNode:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        role: { type: string }
+        manager_id: { type: integer, format: int64, nullable: true }
 
 paths:
   /health:
@@ -1484,5 +1569,253 @@ paths:
                       data:
                         type: array
                         items: { $ref: '#/components/schemas/RequestTypeReport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/org/departments:
+    get:
+      tags: [Organisation]
+      summary: List departments
+      responses:
+        '200':
+          description: Departments
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Named' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Organisation]
+      summary: Add a department
+      description: HR or admin. The name is unique inside the company.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 100 } } }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Named' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/org/designations:
+    get:
+      tags: [Organisation]
+      summary: List designations
+      responses:
+        '200':
+          description: Designations
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Named' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Organisation]
+      summary: Add a designation
+      description: HR or admin. The name is unique inside the company.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 100 } } }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Named' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/org/employees:
+    get:
+      tags: [Organisation]
+      summary: List employees
+      description: Admin, HR and CXO see the company; a manager sees their direct reports; an employee gets 403.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 200 }
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: A page of employees and the total
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Employee' } }, total: { type: integer } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Organisation]
+      summary: Create an employee
+      description: HR or admin. Creates the account, the opening reporting record and the leave, expense and discount balances for the grade.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewEmployee' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Employee' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/org/employees/{id}:
+    get:
+      tags: [Organisation]
+      summary: One employee
+      description: Admin, HR and CXO read anyone in the company; a manager their direct reports; anyone themselves. Other ids answer 404.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The employee
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Employee' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [Organisation]
+      summary: Update an employee
+      description: HR or admin. Deactivating needs the employee to have no active direct reports.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeUpdate' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Employee' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/org/employees/{id}/manager:
+    put:
+      tags: [Organisation]
+      summary: Move an employee to another manager
+      description: HR or admin. Refuses a loop, an inactive manager, a future date and a date before the current assignment. Repeating the same move changes nothing.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManagerMove' }
+      responses:
+        '200':
+          description: Moved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/org/employees/{id}/manager-history:
+    get:
+      tags: [Organisation]
+      summary: Who the employee reported to, and from when
+      description: Admin, HR and CXO. Newest first; history is never edited.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Reporting records
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/ManagerRecord' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/org/tree:
+    get:
+      tags: [Organisation]
+      summary: The reporting tree
+      description: Admin, HR and CXO. Every active employee with the id of their manager.
+      responses:
+        '200':
+          description: Nodes
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/TreeNode' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }

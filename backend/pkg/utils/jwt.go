@@ -16,18 +16,20 @@ func SetJWTSecret(secret string) {
 }
 
 type JWTClaims struct {
-	UserID int64  `json:"user_id"`
-	Role   string `json:"role"`
+	UserID    int64  `json:"user_id"`
+	Role      string `json:"role"`
+	CompanyID int64  `json:"company_id"`
 	jwt.RegisteredClaims
 }
 
-func GenerateToken(userID int64, role string) (string, error) {
+func GenerateToken(userID int64, role string, companyID int64) (string, error) {
 	if len(jwtSecret) == 0 {
 		return "", apperrors.ErrJWTSecretNotSet
 	}
 	claims := JWTClaims{
-		UserID: userID,
-		Role:   role,
+		UserID:    userID,
+		Role:      role,
+		CompanyID: companyID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(
 				time.Now().Add(24 * time.Hour),

@@ -44,6 +44,10 @@ func Accounts(ctx context.Context, db interfaces.DB, balances interfaces.Balance
 		}
 	}
 
+	if err := db.QueryRow(ctx, "SELECT id FROM companies WHERE slug = 'default'").Scan(&auth.DefaultCompanyID); err != nil {
+		return fmt.Errorf("default company: %w", err)
+	}
+
 	id, err := userID(ctx, db, constants.ManagerEmail)
 	if err != nil {
 		return err
@@ -84,8 +88,10 @@ func create(ctx context.Context, db interfaces.DB, balances interfaces.BalanceRe
 
 	var newID, gradeID int64
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO users (name, email, password_hash, grade_id, role, manager_id)
-		SELECT $1, $2, $3, g.id, $4::user_role, $5 FROM grades g WHERE g.name = $6
+		INSERT INTO users (name, email, password_hash, grade_id, role, manager_id, company_id)
+		SELECT $1, $2, $3, g.id, $4::user_role, $5, g.company_id FROM grades g
+		JOIN companies c ON c.id = g.company_id AND c.slug = 'default'
+		WHERE g.name = $6
 		RETURNING id, grade_id`,
 		a.name, a.email, hash, a.role, managerID, a.grade,
 	).Scan(&newID, &gradeID); err != nil {

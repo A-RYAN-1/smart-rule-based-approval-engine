@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	gradeQueryList      = `SELECT id, name FROM grades ORDER BY id`
+	gradeQueryList      = `SELECT id, name FROM grades WHERE company_id=$1 ORDER BY id`
 	gradeQueryGetLimits = `SELECT annual_leave_limit, annual_expense_limit, discount_limit_percent
 		 FROM grades WHERE id=$1`
 )
@@ -41,7 +41,7 @@ func (r *gradeRepository) GetLimits(ctx context.Context, tx interfaces.Tx, grade
 
 // ListGrades returns every grade, lowest id first, for the rule-drafting prompt.
 func (r *gradeRepository) ListGrades(ctx context.Context) ([]rule_drafting.Grade, error) {
-	rows, err := r.db.Query(ctx, gradeQueryList)
+	rows, err := r.db.Query(ctx, gradeQueryList, utils.CompanyFrom(ctx))
 	if err != nil {
 		return nil, utils.MapPgError(err)
 	}

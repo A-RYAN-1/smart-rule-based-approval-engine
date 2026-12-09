@@ -6,11 +6,13 @@ import (
 	"github.com/ankita-advitot/rule_based_approval_engine/app/rule_changes"
 	"github.com/ankita-advitot/rule_based_approval_engine/interfaces"
 	"github.com/ankita-advitot/rule_based_approval_engine/pkg/apperrors"
+	"github.com/ankita-advitot/rule_based_approval_engine/pkg/utils"
 )
 
 const ruleChangesQuery = `SELECT c.id, c.rule_id, c.request_type, c.grade_id, c.change_type,
 		c.before, c.after, c.changed_by, COALESCE(u.name, ''), c.changed_at
 	FROM rule_changes c LEFT JOIN users u ON u.id = c.changed_by
+	WHERE c.company_id = $3
 	ORDER BY c.changed_at DESC, c.id DESC LIMIT $1 OFFSET $2`
 
 type ruleChangeReader struct{ db interfaces.DB }
@@ -19,7 +21,7 @@ type ruleChangeReader struct{ db interfaces.DB }
 func NewRuleChangeReader(db interfaces.DB) rule_changes.Reader { return &ruleChangeReader{db: db} }
 
 func (r *ruleChangeReader) List(ctx context.Context, limit, offset int) ([]rule_changes.Change, error) {
-	rows, err := r.db.Query(ctx, ruleChangesQuery, limit, offset)
+	rows, err := r.db.Query(ctx, ruleChangesQuery, limit, offset, utils.CompanyFrom(ctx))
 	if err != nil {
 		return nil, apperrors.ErrDatabase
 	}

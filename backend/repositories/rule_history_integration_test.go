@@ -48,7 +48,8 @@ func TestRuleHistoryAgainstPostgres(t *testing.T) {
 	insertUser := func(email string, grade int64) int64 {
 		var id int64
 		err := pool.QueryRow(ctx,
-			`INSERT INTO users (name, email, password_hash, grade_id, role) VALUES ($1, $2, 'x', $3, 'EMPLOYEE') RETURNING id`,
+			`INSERT INTO users (name, email, password_hash, grade_id, role, company_id)
+			 SELECT $1, $2, 'x', $3, 'EMPLOYEE', company_id FROM grades WHERE id = $3 RETURNING id`,
 			"history test", email, grade).Scan(&id)
 		if err != nil {
 			t.Fatal(err)

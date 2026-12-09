@@ -15,16 +15,16 @@ import (
 
 const (
 	leaveQueryCreate = `INSERT INTO leave_requests
-		 (employee_id, from_date, to_date, days, reason, leave_type, status, rule_id, rule_limit)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
+		 (employee_id, from_date, to_date, days, reason, leave_type, status, rule_id, rule_limit, company_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
 	leaveQueryGetByID = `SELECT employee_id, status, from_date, to_date, days
 		 FROM leave_requests
-		 WHERE id=$1`
+		 WHERE id=$1 AND company_id=$2`
 	leaveQueryUpdateStatus = `UPDATE leave_requests
 		 SET status=$1,
 		     approved_by_id=$2,
 		     approval_comment=$3
-		 WHERE id=$4`
+		 WHERE id=$4 AND company_id=$5`
 	leaveQueryGetPendingForManager = `SELECT lr.id, lr.employee_id, u.name, lr.from_date, lr.to_date, lr.days, lr.leave_type, lr.reason, lr.created_at 
 		 FROM leave_requests lr
 		 JOIN users u ON lr.employee_id = u.id
@@ -35,7 +35,7 @@ const (
 	leaveQueryGetPendingForAdmin = `SELECT lr.id, lr.employee_id, u.name, lr.from_date, lr.to_date, lr.days, lr.leave_type, lr.reason, lr.created_at
 		 FROM leave_requests lr
 		 JOIN users u ON lr.employee_id = u.id
-		 WHERE lr.status='PENDING'
+		 WHERE lr.status='PENDING' AND lr.company_id=$3
 		 ORDER BY lr.created_at DESC
 		 LIMIT $1 OFFSET $2`
 	leaveQueryCheckOverlap = `SELECT 1
@@ -46,9 +46,9 @@ const (
 		   AND to_date >= $3
 		 LIMIT 1`
 	leaveQueryCancel                 = `UPDATE leave_requests SET status='CANCELLED' WHERE id=$1`
-	leaveQueryGetPendingRequests     = "SELECT id, created_at FROM leave_requests WHERE status='PENDING'"
+	leaveQueryGetPendingRequests     = "SELECT id, created_at FROM leave_requests WHERE status='PENDING' AND company_id=$1"
 	leaveQueryCountPendingForManager = `SELECT COUNT(*) FROM leave_requests lr JOIN users u ON lr.employee_id = u.id WHERE lr.status='PENDING' AND u.manager_id=$1`
-	leaveQueryCountPendingForAdmin   = `SELECT COUNT(*) FROM leave_requests WHERE status='PENDING'`
+	leaveQueryCountPendingForAdmin   = `SELECT COUNT(*) FROM leave_requests WHERE status='PENDING' AND company_id=$1`
 )
 
 type leaveRequestRepository struct {
@@ -72,6 +72,7 @@ func (r *leaveRequestRepository) Create(ctx context.Context, tx interfaces.Tx, r
 		req.Status,
 		req.RuleID,
 		req.RuleLimit,
+		utils.CompanyFrom(ctx),
 	)
 
 	return utils.MapPgError(err)
@@ -83,7 +84,7 @@ func (r *leaveRequestRepository) GetByID(ctx context.Context, tx interfaces.Tx, 
 	err := tx.QueryRow(
 		ctx,
 		leaveQueryGetByID,
-		requestID,
+		requestID, utils.CompanyFrom(ctx),
 	).Scan(&req.EmployeeID, &req.Status, &req.FromDate, &req.ToDate, &req.Days)
 
 	if err != nil {
@@ -101,7 +102,7 @@ func (r *leaveRequestRepository) UpdateStatus(ctx context.Context, tx interfaces
 	_, err := tx.Exec(
 		ctx,
 		leaveQueryUpdateStatus,
-		status, approverID, comment, requestID,
+		status, approverID, comment, requestID, utils.CompanyFrom(ctx),
 	)
 
 	return utils.MapPgError(err)
@@ -162,7 +163,7 @@ func (r *leaveRequestRepository) GetPendingForManager(ctx context.Context, manag
 
 func (r *leaveRequestRepository) GetPendingForAdmin(ctx context.Context, limit, offset int) ([]map[string]interface{}, int, error) {
 	var total int
-	err := r.db.QueryRow(ctx, leaveQueryCountPendingForAdmin).Scan(&total)
+	err := r.db.QueryRow(ctx, leaveQueryCountPendingForAdmin, utils.CompanyFrom(ctx)).Scan(&total)
 	if err != nil {
 		return nil, 0, utils.MapPgError(err)
 	}
@@ -170,7 +171,7 @@ func (r *leaveRequestRepository) GetPendingForAdmin(ctx context.Context, limit, 
 	rows, err := r.db.Query(
 		ctx,
 		leaveQueryGetPendingForAdmin,
-		limit, offset,
+		limit, offset, utils.CompanyFrom(ctx),
 	)
 	if err != nil {
 		return nil, total, utils.MapPgError(err)
@@ -247,7 +248,7 @@ func (r *leaveRequestRepository) GetPendingRequests(ctx context.Context) ([]stru
 	ID        int64
 	CreatedAt time.Time
 }, error) {
-	rows, err := r.db.Query(ctx, leaveQueryGetPendingRequests)
+	rows, err := r.db.Query(ctx, leaveQueryGetPendingRequests, utils.CompanyFrom(ctx))
 	if err != nil {
 		return nil, utils.MapPgError(err)
 	}

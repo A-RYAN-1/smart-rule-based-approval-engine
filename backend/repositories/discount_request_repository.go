@@ -14,13 +14,13 @@ import (
 
 const (
 	discountQueryCreate = `INSERT INTO discount_requests
-		 (employee_id, discount_percentage, reason, status, rule_id, rule_limit)
-		 VALUES ($1, $2, $3, $4, $5, $6)`
+		 (employee_id, discount_percentage, reason, status, rule_id, rule_limit, company_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)`
 	discountQueryGetByID = `SELECT id, employee_id, discount_percentage, reason, status, rule_id, approved_by_id, created_at
-		 FROM discount_requests WHERE id=$1`
+		 FROM discount_requests WHERE id=$1 AND company_id=$2`
 	discountQueryUpdateStatus = `UPDATE discount_requests
 		 SET status=$1, approved_by_id=$2, approval_comment=$3
-		 WHERE id=$4`
+		 WHERE id=$4 AND company_id=$5`
 	discountQueryGetPendingForManager = `
 		SELECT dr.id, dr.employee_id, u.name, dr.discount_percentage, dr.reason, dr.created_at
 		FROM discount_requests dr
@@ -33,14 +33,14 @@ const (
 		SELECT dr.id, dr.employee_id, u.name, dr.discount_percentage, dr.reason, dr.created_at
 		FROM discount_requests dr
 		JOIN users u ON dr.employee_id = u.id
-		WHERE dr.status='PENDING'
+		WHERE dr.status='PENDING' AND dr.company_id=$3
 		ORDER BY dr.created_at DESC
 		LIMIT $1 OFFSET $2
 	`
 	discountQueryCancel                 = `UPDATE discount_requests SET status='CANCELLED' WHERE id=$1`
-	discountQueryGetPendingRequests     = "SELECT id, created_at FROM discount_requests WHERE status='PENDING'"
+	discountQueryGetPendingRequests     = "SELECT id, created_at FROM discount_requests WHERE status='PENDING' AND company_id=$1"
 	discountQueryCountPendingForManager = `SELECT COUNT(*) FROM discount_requests dr JOIN users u ON dr.employee_id = u.id WHERE dr.status='PENDING' AND u.manager_id=$1`
-	discountQueryCountPendingForAdmin   = `SELECT COUNT(*) FROM discount_requests WHERE status='PENDING'`
+	discountQueryCountPendingForAdmin   = `SELECT COUNT(*) FROM discount_requests WHERE status='PENDING' AND company_id=$1`
 )
 
 type discountRequestRepository struct {
@@ -55,7 +55,7 @@ func (r *discountRequestRepository) Create(ctx context.Context, tx interfaces.Tx
 	_, err := tx.Exec(
 		ctx,
 		discountQueryCreate,
-		req.EmployeeID, req.DiscountPercentage, req.Reason, req.Status, req.RuleID, req.RuleLimit,
+		req.EmployeeID, req.DiscountPercentage, req.Reason, req.Status, req.RuleID, req.RuleLimit, utils.CompanyFrom(ctx),
 	)
 	return utils.MapPgError(err)
 }
@@ -65,7 +65,7 @@ func (r *discountRequestRepository) GetByID(ctx context.Context, tx interfaces.T
 	err := tx.QueryRow(
 		ctx,
 		discountQueryGetByID,
-		requestID,
+		requestID, utils.CompanyFrom(ctx),
 	).Scan(&reqObj.ID, &reqObj.EmployeeID, &reqObj.DiscountPercentage, &reqObj.Reason, &reqObj.Status, &reqObj.RuleID, &reqObj.ApprovedByID, &reqObj.CreatedAt)
 
 	if err != nil {
@@ -81,7 +81,7 @@ func (r *discountRequestRepository) UpdateStatus(ctx context.Context, tx interfa
 	_, err := tx.Exec(
 		ctx,
 		discountQueryUpdateStatus,
-		status, approverID, comment, requestID,
+		status, approverID, comment, requestID, utils.CompanyFrom(ctx),
 	)
 	return utils.MapPgError(err)
 }
@@ -138,12 +138,12 @@ func (r *discountRequestRepository) GetPendingForManager(ctx context.Context, ma
 
 func (r *discountRequestRepository) GetPendingForAdmin(ctx context.Context, limit, offset int) ([]map[string]interface{}, int, error) {
 	var total int
-	err := r.db.QueryRow(ctx, discountQueryCountPendingForAdmin).Scan(&total)
+	err := r.db.QueryRow(ctx, discountQueryCountPendingForAdmin, utils.CompanyFrom(ctx)).Scan(&total)
 	if err != nil {
 		return nil, 0, utils.MapPgError(err)
 	}
 
-	rows, err := r.db.Query(ctx, discountQueryGetPendingForAdmin, limit, offset)
+	rows, err := r.db.Query(ctx, discountQueryGetPendingForAdmin, limit, offset, utils.CompanyFrom(ctx))
 	if err != nil {
 		return nil, total, utils.MapPgError(err)
 	}
@@ -195,7 +195,7 @@ func (r *discountRequestRepository) GetPendingRequests(ctx context.Context) ([]s
 	ID        int64
 	CreatedAt time.Time
 }, error) {
-	rows, err := r.db.Query(ctx, discountQueryGetPendingRequests)
+	rows, err := r.db.Query(ctx, discountQueryGetPendingRequests, utils.CompanyFrom(ctx))
 	if err != nil {
 		return nil, utils.MapPgError(err)
 	}

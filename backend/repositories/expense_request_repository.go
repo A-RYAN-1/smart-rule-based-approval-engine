@@ -14,16 +14,16 @@ import (
 
 const (
 	expenseQueryCreate = `INSERT INTO expense_requests
-		 (employee_id, amount, category, reason, status, rule_id, rule_limit)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)`
+		 (employee_id, amount, category, reason, status, rule_id, rule_limit, company_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
 	expenseQueryGetByID = `SELECT employee_id, status, amount
 		 FROM expense_requests
-		 WHERE id=$1`
+		 WHERE id=$1 AND company_id=$2`
 	expenseQueryUpdateStatus = `UPDATE expense_requests
 		 SET status=$1,
 		     approved_by_id=$2,
 		     approval_comment=$3
-		 WHERE id=$4`
+		 WHERE id=$4 AND company_id=$5`
 	expenseQueryGetPendingForManager = `SELECT er.id, er.employee_id, u.name, er.amount, er.category, er.reason, er.created_at 
 		 FROM expense_requests er
 		 JOIN users u ON er.employee_id = u.id
@@ -33,13 +33,13 @@ const (
 	expenseQueryGetPendingForAdmin = `SELECT er.id, er.employee_id, u.name, er.amount, er.category, er.reason, er.created_at
 		 FROM expense_requests er
 		 JOIN users u ON er.employee_id = u.id
-		 WHERE er.status='PENDING'
+		 WHERE er.status='PENDING' AND er.company_id=$3
 		 ORDER BY er.created_at DESC
 		 LIMIT $1 OFFSET $2`
 	expenseQueryCancel                 = `UPDATE expense_requests SET status='CANCELLED' WHERE id=$1`
-	expenseQueryGetPendingRequests     = "SELECT id, created_at FROM expense_requests WHERE status='PENDING'"
+	expenseQueryGetPendingRequests     = "SELECT id, created_at FROM expense_requests WHERE status='PENDING' AND company_id=$1"
 	expenseQueryCountPendingForManager = `SELECT COUNT(*) FROM expense_requests er JOIN users u ON er.employee_id = u.id WHERE er.status='PENDING' AND u.manager_id=$1`
-	expenseQueryCountPendingForAdmin   = `SELECT COUNT(*) FROM expense_requests WHERE status='PENDING'`
+	expenseQueryCountPendingForAdmin   = `SELECT COUNT(*) FROM expense_requests WHERE status='PENDING' AND company_id=$1`
 )
 
 type expenseRequestRepository struct {
@@ -62,6 +62,7 @@ func (r *expenseRequestRepository) Create(ctx context.Context, tx interfaces.Tx,
 		req.Status,
 		req.RuleID,
 		req.RuleLimit,
+		utils.CompanyFrom(ctx),
 	)
 
 	return utils.MapPgError(err)
@@ -73,7 +74,7 @@ func (r *expenseRequestRepository) GetByID(ctx context.Context, tx interfaces.Tx
 	err := tx.QueryRow(
 		ctx,
 		expenseQueryGetByID,
-		requestID,
+		requestID, utils.CompanyFrom(ctx),
 	).Scan(&req.EmployeeID, &req.Status, &req.Amount)
 
 	if err != nil {
@@ -91,7 +92,7 @@ func (r *expenseRequestRepository) UpdateStatus(ctx context.Context, tx interfac
 	_, err := tx.Exec(
 		ctx,
 		expenseQueryUpdateStatus,
-		status, approverID, comment, requestID,
+		status, approverID, comment, requestID, utils.CompanyFrom(ctx),
 	)
 
 	return utils.MapPgError(err)
@@ -148,7 +149,7 @@ func (r *expenseRequestRepository) GetPendingForManager(ctx context.Context, man
 
 func (r *expenseRequestRepository) GetPendingForAdmin(ctx context.Context, limit, offset int) ([]map[string]interface{}, int, error) {
 	var total int
-	err := r.db.QueryRow(ctx, expenseQueryCountPendingForAdmin).Scan(&total)
+	err := r.db.QueryRow(ctx, expenseQueryCountPendingForAdmin, utils.CompanyFrom(ctx)).Scan(&total)
 	if err != nil {
 		return nil, 0, utils.MapPgError(err)
 	}
@@ -156,7 +157,7 @@ func (r *expenseRequestRepository) GetPendingForAdmin(ctx context.Context, limit
 	rows, err := r.db.Query(
 		ctx,
 		expenseQueryGetPendingForAdmin,
-		limit, offset,
+		limit, offset, utils.CompanyFrom(ctx),
 	)
 	if err != nil {
 		return nil, total, utils.MapPgError(err)
@@ -204,7 +205,7 @@ func (r *expenseRequestRepository) GetPendingRequests(ctx context.Context) ([]st
 	ID        int64
 	CreatedAt time.Time
 }, error) {
-	rows, err := r.db.Query(ctx, expenseQueryGetPendingRequests)
+	rows, err := r.db.Query(ctx, expenseQueryGetPendingRequests, utils.CompanyFrom(ctx))
 	if err != nil {
 		return nil, utils.MapPgError(err)
 	}

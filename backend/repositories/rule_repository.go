@@ -17,32 +17,32 @@ import (
 const (
 	ruleQueryGetByTypeAndGrade = `SELECT id, condition, action 
 		 FROM rules 
-		 WHERE request_type=$1 AND grade_id=$2 AND active=true
+		 WHERE request_type=$1 AND grade_id=$2 AND active=true AND company_id=$3
 		 LIMIT 1`
 	// rules has no unique index on (request_type, grade_id), so create is a locked
 	// lookup followed by an update or an insert, not ON CONFLICT.
-	ruleQueryCreate = `INSERT INTO rules (request_type, condition, action, grade_id, active)
-		 VALUES ($1, $2, $3, $4, $5)
+	ruleQueryCreate = `INSERT INTO rules (request_type, condition, action, grade_id, active, company_id)
+		 VALUES ($1, $2, $3, $4, $5, $6)
 		 RETURNING id`
 	ruleQueryGetAll = `SELECT id, request_type, condition, action, grade_id, active
-		 FROM rules`
+		 FROM rules WHERE company_id=$1 ORDER BY id`
 	ruleQueryUpdate = `UPDATE rules
 		 SET request_type=$1,
 		     condition=$2,
 		     action=$3,
 		     grade_id=$4,
 		     active=$5
-		 WHERE id=$6`
-	ruleQueryDelete = `DELETE FROM rules WHERE id=$1`
+		 WHERE id=$6 AND company_id=$7`
+	ruleQueryDelete = `DELETE FROM rules WHERE id=$1 AND company_id=$2`
 
 	// The rule as the audit trail stores it. FOR UPDATE keeps a second admin's edit
 	// from slipping between the snapshot and the write.
 	ruleSnapshot = `jsonb_build_object('request_type', request_type, 'condition', condition,
 		 'action', action, 'grade_id', grade_id, 'active', active)`
-	ruleQuerySnapshotByID  = `SELECT id, ` + ruleSnapshot + ` FROM rules WHERE id=$1 FOR UPDATE`
-	ruleQuerySnapshotByKey = `SELECT id, ` + ruleSnapshot + ` FROM rules WHERE request_type=$1 AND grade_id=$2 FOR UPDATE`
-	ruleQueryInsertChange  = `INSERT INTO rule_changes (rule_id, request_type, grade_id, change_type, before, after, changed_by)
-		 VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, 0))`
+	ruleQuerySnapshotByID  = `SELECT id, ` + ruleSnapshot + ` FROM rules WHERE id=$1 AND company_id=$2 FOR UPDATE`
+	ruleQuerySnapshotByKey = `SELECT id, ` + ruleSnapshot + ` FROM rules WHERE request_type=$1 AND grade_id=$2 AND company_id=$3 FOR UPDATE`
+	ruleQueryInsertChange  = `INSERT INTO rule_changes (rule_id, request_type, grade_id, change_type, before, after, changed_by, company_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, 0), $8)`
 )
 
 type ruleRepository struct {
@@ -61,7 +61,7 @@ func (r *ruleRepository) GetByTypeAndGrade(ctx context.Context, requestType stri
 	err := r.db.QueryRow(
 		ctx,
 		ruleQueryGetByTypeAndGrade,
-		requestType, gradeID,
+		requestType, gradeID, utils.CompanyFrom(ctx),
 	).Scan(&rule.ID, &conditionJSON, &rule.Action)
 
 	if err != nil {
@@ -83,23 +83,23 @@ func (r *ruleRepository) Create(ctx context.Context, rule *models.Rule) error {
 	}
 
 	return r.inTx(ctx, func(tx interfaces.Tx) error {
-		id, before, err := snapshot(ctx, tx, ruleQuerySnapshotByKey, rule.RequestType, rule.GradeID)
+		id, before, err := snapshot(ctx, tx, ruleQuerySnapshotByKey, rule.RequestType, rule.GradeID, utils.CompanyFrom(ctx))
 		if err != nil {
 			return err
 		}
 
 		if before != nil {
 			_, err = tx.Exec(ctx, ruleQueryUpdate,
-				rule.RequestType, conditionJSON, rule.Action, rule.GradeID, rule.Active, id)
+				rule.RequestType, conditionJSON, rule.Action, rule.GradeID, rule.Active, id, utils.CompanyFrom(ctx))
 		} else {
 			err = tx.QueryRow(ctx, ruleQueryCreate,
-				rule.RequestType, conditionJSON, rule.Action, rule.GradeID, rule.Active).Scan(&id)
+				rule.RequestType, conditionJSON, rule.Action, rule.GradeID, rule.Active, utils.CompanyFrom(ctx)).Scan(&id)
 		}
 		if err != nil {
 			return utils.MapPgError(err)
 		}
 
-		_, after, err := snapshot(ctx, tx, ruleQuerySnapshotByID, id)
+		_, after, err := snapshot(ctx, tx, ruleQuerySnapshotByID, id, utils.CompanyFrom(ctx))
 		if err != nil {
 			return err
 		}
@@ -116,6 +116,7 @@ func (r *ruleRepository) GetAll(ctx context.Context) ([]models.Rule, error) {
 	rows, err := r.db.Query(
 		ctx,
 		ruleQueryGetAll,
+		utils.CompanyFrom(ctx),
 	)
 	if err != nil {
 		return nil, utils.MapPgError(err)
@@ -153,7 +154,7 @@ func (r *ruleRepository) Update(ctx context.Context, ruleID int64, rule *models.
 	}
 
 	return r.inTx(ctx, func(tx interfaces.Tx) error {
-		_, before, err := snapshot(ctx, tx, ruleQuerySnapshotByID, ruleID)
+		_, before, err := snapshot(ctx, tx, ruleQuerySnapshotByID, ruleID, utils.CompanyFrom(ctx))
 		if err != nil {
 			return err
 		}
@@ -170,11 +171,12 @@ func (r *ruleRepository) Update(ctx context.Context, ruleID int64, rule *models.
 			rule.GradeID,
 			rule.Active,
 			ruleID,
+			utils.CompanyFrom(ctx),
 		); err != nil {
 			return utils.MapPgError(err)
 		}
 
-		_, after, err := snapshot(ctx, tx, ruleQuerySnapshotByID, ruleID)
+		_, after, err := snapshot(ctx, tx, ruleQuerySnapshotByID, ruleID, utils.CompanyFrom(ctx))
 		if err != nil {
 			return err
 		}
@@ -184,7 +186,7 @@ func (r *ruleRepository) Update(ctx context.Context, ruleID int64, rule *models.
 
 func (r *ruleRepository) Delete(ctx context.Context, ruleID int64) error {
 	return r.inTx(ctx, func(tx interfaces.Tx) error {
-		_, before, err := snapshot(ctx, tx, ruleQuerySnapshotByID, ruleID)
+		_, before, err := snapshot(ctx, tx, ruleQuerySnapshotByID, ruleID, utils.CompanyFrom(ctx))
 		if err != nil {
 			return err
 		}
@@ -192,7 +194,7 @@ func (r *ruleRepository) Delete(ctx context.Context, ruleID int64) error {
 			return apperrors.ErrRuleNotFoundForDelete
 		}
 
-		if _, err := tx.Exec(ctx, ruleQueryDelete, ruleID); err != nil {
+		if _, err := tx.Exec(ctx, ruleQueryDelete, ruleID, utils.CompanyFrom(ctx)); err != nil {
 			return utils.MapPgError(err)
 		}
 
@@ -244,7 +246,7 @@ func recordChange(ctx context.Context, tx interfaces.Tx, ruleID int64, requestTy
 		return nil
 	}
 	if _, err := tx.Exec(ctx, ruleQueryInsertChange,
-		ruleID, requestType, gradeID, changeType, before, after, utils.ActorFrom(ctx)); err != nil {
+		ruleID, requestType, gradeID, changeType, before, after, utils.ActorFrom(ctx), utils.CompanyFrom(ctx)); err != nil {
 		return utils.MapPgError(err)
 	}
 	return nil

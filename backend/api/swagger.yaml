@@ -536,7 +536,7 @@ components:
       required: [effective_from]
       properties:
         manager_id: { type: integer, format: int64, nullable: true, description: Null makes the employee a top of the tree }
-        effective_from: { type: string, format: date, description: Not in the future, and after the start of the current assignment }
+        effective_from: { type: string, format: date, description: "Not in the future, and after the start of the current assignment" }
 
     ManagerRecord:
       type: object

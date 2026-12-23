@@ -376,6 +376,8 @@ To host your own copy:
    Environment Variables (plus `SEED_EMPLOYEE_PASSWORD` and `DEMO_MODE=true` for a public demo like
    this one).
 4. Deploy. The first request applies the migrations and creates the seed accounts.
+5. For preview deployments, set `PREVIEW_DATABASE_URL` (Preview environment) to a separate database, such
+   as a Neon branch. A preview never uses `DATABASE_URL`, because starting it applies its migrations.
 
 The same backend also runs anywhere a Go binary can (`go build ./cmd/server`): it reads `PORT` and
 runs the nightly job in-process.

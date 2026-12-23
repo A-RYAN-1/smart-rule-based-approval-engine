@@ -36,7 +36,7 @@
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-06 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
+<p align="center"><sub>Last updated: 2026-12-23 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
 
 ---
 
@@ -109,7 +109,7 @@ whatever a visitor changes with the admin account is undone. You can also sign u
     <td colspan="2"><img src="docs/images/admin-rule-history.png" alt="Rules page, Change history card: each entry names the admin, the rule and the limit before and after, with the time"><p align="center"><sub>Admin: who changed which limit, newest first, from the audit rows written with each rule edit</sub></p></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/api-docs.png" alt="Swagger UI at /api/docs listing the operations, auth and leave endpoints of the API"><p align="center"><sub>The API reference at /api/docs, served by the app and checked against its routes</sub></p></td>
+    <td colspan="2"><img src="docs/images/api-docs.png" alt="Swagger UI at /api/docs listing the 11 organisation operations: departments, designations, employees, manager moves and history, and the reporting tree"><p align="center"><sub>The API reference at /api/docs, here the organisation operations, served by the app and checked against its routes</sub></p></td>
   </tr>
 </table>
 
@@ -125,8 +125,15 @@ whatever a visitor changes with the admin account is undone. You can also sign u
   can cancel their own pending requests.
 - **Nightly auto-reject** of requests still pending after 7 working days (weekends and admin-set
   holidays skipped), at midnight India time.
-- **Roles**: employee, manager and admin, enforced on the server from the signed session token.
+- **Roles**: employee, manager, HR, CXO and admin, enforced on the server from the signed session token.
   Sign-up only ever creates employees.
+- **Company data separation**: every user, grade, rule, holiday, rule change and request belongs to one
+  company. The session token carries the company and queries for company data are limited to it; composite
+  foreign keys stop a cross-company link in the database as well. An integration test builds two companies and
+  checks that one cannot read or change the other's data.
+- **Organisation API**: departments, designations, the employee master and a reporting tree under `/api/org`.
+  Moving someone to a new manager keeps the dated history, and a move that would make a loop is refused.
+  No screens yet; see [docs/hr-foundation.md](docs/hr-foundation.md).
 - **Rule drafting (optional)**: an admin types a sentence such as "auto-approve expenses under 5000 for
   grade 2"; a language model proposes one rule, which is checked against the grade limits and shown as
   a before and after. Nothing is saved until the admin confirms. Off unless `GEMINI_API_KEY` is set;
@@ -274,7 +281,7 @@ a route and the document disagree. The Postman collection is [`backend/API.txt`]
 | CI | GitHub Actions on every push: `go vet`, `gofmt`, unit and integration tests with Postgres as a service container, `govulncheck`, frontend lint, tests and build ([ci.yml](.github/workflows/ci.yml)) |
 | Uptime | A daily GitHub Actions check of the live site and its database ([uptime.yml](.github/workflows/uptime.yml)) |
 | Security | Signing key from `JWT_SECRET` (32+ characters, validated); token in an httpOnly, Secure, SameSite=Lax cookie; roles checked on the server; admin and manager accounts only from the seed, never from sign-up; CORS limited to configured origins; HSTS and X-Frame-Options headers; the cron endpoint requires `CRON_SECRET` |
-| Dependencies | `govulncheck`: no known vulnerabilities in reachable code. `npm audit --omit=dev`: one moderate React Router advisory (open redirect through `<Link>`/`navigate` targets); every navigation target here is a fixed path, so user input cannot reach it |
+| Dependencies | `govulncheck`: no known vulnerabilities in reachable code. `npm audit --omit=dev`: 0 vulnerabilities (both checked 2026-12-23) |
 
 Lighthouse 12.8.2 on the live sign-in page, measured 2026-10-19:
 
@@ -341,6 +348,7 @@ Backend: `backend/.env.example` lists each one with an explanation.
 | Variable | Required | What it is |
 |---|---|---|
 | `DATABASE_URL` | yes | PostgreSQL connection string. Separate `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSLMODE` are also accepted. |
+| `PREVIEW_DATABASE_URL` | on Vercel previews | Database for preview deployments, which never use `DATABASE_URL`. A preview does not start without it. |
 | `JWT_SECRET` | yes | Signs login tokens; at least 32 characters, secret. |
 | `SEED_ADMIN_PASSWORD`, `SEED_MANAGER_PASSWORD` | for approvals | Passwords for the built-in admin and manager, created on first start. |
 | `SEED_EMPLOYEE_PASSWORD` | no | Password for a built-in `employee@company.com`, created on first start. |
@@ -389,6 +397,10 @@ runs the nightly job in-process.
 
 **Known limitations**
 
+- Companies cannot sign up on their own yet: self sign-up joins the one default company. The organisation
+  features are API only.
+- Deactivating an employee stops new sign-ins, but a session already open lasts until its token expires, at
+  most 24 hours.
 - Rule drafting scored 49 of 50 on a 50-sentence set written by one author (2026-11-09, prompt v2); that
   shows the approach works, not a production accuracy figure. It uses a free model tier with a daily cap,
   so it can answer "limit reached" on a busy day.
@@ -415,6 +427,7 @@ runs the nightly job in-process.
 
 **Planned**
 
+- [ ] Home dashboard by role, with the first screens for the organisation data
 - [ ] Audit the pages behind login for accessibility and performance
 - [ ] Responsive layout: collapse the sidebar on narrow screens
 

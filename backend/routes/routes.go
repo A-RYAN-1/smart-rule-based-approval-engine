@@ -9,6 +9,7 @@ import (
 	"github.com/ankita-advitot/rule_based_approval_engine/app/holidays"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/leave_service"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/my_requests"
+	"github.com/ankita-advitot/rule_based_approval_engine/app/org"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/reports"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/rule_changes"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/rule_drafting"
@@ -38,6 +39,7 @@ func Register(
 	ruleDraftHandler *rule_drafting.Handler,
 	ruleDryRunHandler *rule_dryrun.Handler,
 	ruleChangesHandler *rule_changes.Handler,
+	orgHandler *org.Handler,
 ) {
 	// Initialize handlers
 	authHandler := auth.NewAuthHandler(ctx, authService)
@@ -135,6 +137,9 @@ func Register(
 			admin.GET("/reports/request-status-distribution", reportHandler.GetRequestStatusDistribution)
 			admin.GET("/reports/requests-by-type", reportHandler.GetRequestsByType)
 		}
+
+		// Company structure: departments, designations, employees, reporting tree
+		orgHandler.Register(protected.Group("/org"))
 
 		// My Requests routes (Legacy/General)
 		protected.GET("/my-requests", myRequestsHandler.GetMyRequests)

@@ -28,9 +28,10 @@ func TestAuthUtils_JWT(t *testing.T) {
 	utils.SetJWTSecret("test-secret-that-is-at-least-32-bytes-long")
 	userID := int64(123)
 	role := "ADMIN"
+	companyID := int64(7)
 
 	// Generate
-	token, err := utils.GenerateToken(userID, role)
+	token, err := utils.GenerateToken(userID, role, companyID)
 	assert.NoError(t, err)
 	assert.NotEmpty(t, token)
 
@@ -39,6 +40,7 @@ func TestAuthUtils_JWT(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, userID, claims.UserID)
 	assert.Equal(t, role, claims.Role)
+	assert.Equal(t, companyID, claims.CompanyID)
 
 	// Invalid token
 	_, err = utils.ValidateToken("invalid.token.string")
@@ -52,7 +54,7 @@ func TestAuthUtils_JWT(t *testing.T) {
 
 func TestAuthUtils_JWTWithoutSecret(t *testing.T) {
 	utils.SetJWTSecret("")
-	_, err := utils.GenerateToken(1, "ADMIN")
+	_, err := utils.GenerateToken(1, "ADMIN", 1)
 	assert.ErrorIs(t, err, apperrors.ErrJWTSecretNotSet)
 	_, err = utils.ValidateToken("any")
 	assert.ErrorIs(t, err, apperrors.ErrJWTSecretNotSet)

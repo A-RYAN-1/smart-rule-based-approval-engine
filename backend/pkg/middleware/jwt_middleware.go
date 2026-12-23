@@ -39,7 +39,16 @@ func JWTAuth() gin.HandlerFunc {
 		}
 
 		c.Set("user_id", claims.UserID)
+		if claims.CompanyID == 0 {
+			// A token issued before companies existed: sign in again.
+			c.JSON(401, gin.H{"error": "invalid or expired token"})
+			c.Abort()
+			return
+		}
+
 		c.Set("role", claims.Role)
+		c.Set("company_id", claims.CompanyID)
+		c.Request = c.Request.WithContext(utils.WithCompany(c.Request.Context(), claims.CompanyID))
 
 		c.Next()
 	}

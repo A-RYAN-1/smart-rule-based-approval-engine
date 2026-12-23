@@ -102,7 +102,14 @@ func FromEnv(getenv func(string) string) (*Config, error) {
 	var problems []string
 
 	cfg.DatabaseURL = get("DATABASE_URL", "")
-	if cfg.DatabaseURL == "" {
+	if getenv("VERCEL_ENV") == "preview" {
+		// Startup applies migrations, so a preview of an unmerged branch must never
+		// reach the production database that DATABASE_URL names.
+		cfg.DatabaseURL = get("PREVIEW_DATABASE_URL", "")
+		if cfg.DatabaseURL == "" {
+			problems = append(problems, "PREVIEW_DATABASE_URL is not set (previews do not use DATABASE_URL)")
+		}
+	} else if cfg.DatabaseURL == "" {
 		// Separate DB_* variables are still accepted for local setups.
 		if host := get("DB_HOST", ""); host != "" {
 			u := url.URL{

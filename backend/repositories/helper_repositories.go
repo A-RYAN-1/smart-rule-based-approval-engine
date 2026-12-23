@@ -25,49 +25,49 @@ const (
 	helperQueryCountMyLeaves    = `SELECT COUNT(*) FROM leave_requests WHERE employee_id = $1`
 	helperQueryCountMyExpenses  = `SELECT COUNT(*) FROM expense_requests WHERE employee_id = $1`
 	helperQueryCountMyDiscounts = `SELECT COUNT(*) FROM discount_requests WHERE employee_id = $1`
-	helperQueryAddHoliday       = `INSERT INTO holidays (holiday_date, description, created_by)
-		 VALUES ($1,$2,$3)`
-	helperQueryGetHolidays   = `SELECT id, holiday_date, description FROM holidays ORDER BY holiday_date`
-	helperQueryDeleteHoliday = `DELETE FROM holidays WHERE id=$1`
+	helperQueryAddHoliday       = `INSERT INTO holidays (holiday_date, description, created_by, company_id)
+		 VALUES ($1,$2,$3,$4)`
+	helperQueryGetHolidays   = `SELECT id, holiday_date, description FROM holidays WHERE company_id=$1 ORDER BY holiday_date`
+	helperQueryDeleteHoliday = `DELETE FROM holidays WHERE id=$1 AND company_id=$2`
 	helperQueryGetStatusDist = `
 				SELECT status_text, COUNT(*) FROM (
-			SELECT status::text AS status_text FROM leave_requests
+			SELECT status::text AS status_text FROM leave_requests WHERE company_id=$1
 		) l
 		GROUP BY status_text
 
 		UNION ALL
 
 		SELECT status_text, COUNT(*) FROM (
-			SELECT status::text AS status_text FROM expense_requests
+			SELECT status::text AS status_text FROM expense_requests WHERE company_id=$1
 		) e
 		GROUP BY status_text
 
 		UNION ALL
 
 		SELECT status_text, COUNT(*) FROM (
-			SELECT status::text AS status_text FROM discount_requests
+			SELECT status::text AS status_text FROM discount_requests WHERE company_id=$1
 		) d
 		GROUP BY status_text;		
 	`
 	helperQueryGetTypeReport = `
 					SELECT 'LEAVE', COUNT(*),
 		COUNT(*) FILTER (WHERE status_text='AUTO_APPROVED')
-	FROM (SELECT status::text AS status_text FROM leave_requests) l
+	FROM (SELECT status::text AS status_text FROM leave_requests WHERE company_id=$1) l
 
 	UNION ALL
 
 	SELECT 'EXPENSE', COUNT(*),
 		COUNT(*) FILTER (WHERE status_text='AUTO_APPROVED')
-	FROM (SELECT status::text AS status_text FROM expense_requests) e
+	FROM (SELECT status::text AS status_text FROM expense_requests WHERE company_id=$1) e
 
 	UNION ALL
 
 	SELECT 'DISCOUNT', COUNT(*),
 		COUNT(*) FILTER (WHERE status_text='AUTO_APPROVED')
-	FROM (SELECT status::text AS status_text FROM discount_requests) d
+	FROM (SELECT status::text AS status_text FROM discount_requests WHERE company_id=$1) d
 	`
-	helperQueryIsHoliday           = `SELECT COUNT(*) FROM holidays WHERE holiday_date=$1`
-	helperQueryHolidayDatesBetween = `SELECT holiday_date FROM holidays WHERE holiday_date BETWEEN $1 AND $2`
+	helperQueryIsHoliday           = `SELECT COUNT(*) FROM holidays WHERE holiday_date=$1 AND company_id=$2`
+	helperQueryHolidayDatesBetween = `SELECT holiday_date FROM holidays WHERE holiday_date BETWEEN $1 AND $2 AND company_id=$3`
 )
 
 type myRequestsRepository struct {
@@ -294,7 +294,7 @@ func (r *holidayRepository) AddHoliday(ctx context.Context, date time.Time, desc
 	_, err := r.db.Exec(
 		ctx,
 		helperQueryAddHoliday,
-		date, desc, adminID,
+		date, desc, adminID, utils.CompanyFrom(ctx),
 	)
 	return utils.MapPgError(err)
 }
@@ -303,6 +303,7 @@ func (r *holidayRepository) GetHolidays(ctx context.Context) ([]map[string]inter
 	rows, err := r.db.Query(
 		ctx,
 		helperQueryGetHolidays,
+		utils.CompanyFrom(ctx),
 	)
 	if err != nil {
 		return nil, utils.MapPgError(err)
@@ -330,7 +331,7 @@ func (r *holidayRepository) GetHolidays(ctx context.Context) ([]map[string]inter
 }
 
 func (r *holidayRepository) GetHolidayDatesBetween(ctx context.Context, from, to time.Time) ([]time.Time, error) {
-	rows, err := r.db.Query(ctx, helperQueryHolidayDatesBetween, from, to)
+	rows, err := r.db.Query(ctx, helperQueryHolidayDatesBetween, from, to, utils.CompanyFrom(ctx))
 	if err != nil {
 		return nil, utils.MapPgError(err)
 	}
@@ -352,7 +353,7 @@ func (r *holidayRepository) DeleteHoliday(ctx context.Context, holidayID int64) 
 	_, err := r.db.Exec(
 		ctx,
 		helperQueryDeleteHoliday,
-		holidayID,
+		holidayID, utils.CompanyFrom(ctx),
 	)
 	return utils.MapPgError(err)
 }
@@ -366,7 +367,7 @@ func NewReportRepository(ctx context.Context, db interfaces.DB) interfaces.Repor
 }
 
 func (r *reportRepository) GetRequestStatusDistribution(ctx context.Context) (map[string]int, error) {
-	rows, err := r.db.Query(ctx, helperQueryGetStatusDist)
+	rows, err := r.db.Query(ctx, helperQueryGetStatusDist, utils.CompanyFrom(ctx))
 	if err != nil {
 		return nil, utils.MapPgError(err)
 	}
@@ -406,7 +407,7 @@ func (r *reportRepository) GetRequestStatusDistribution(ctx context.Context) (ma
 }
 
 func (r *reportRepository) GetRequestsByTypeReport(ctx context.Context) ([]models.RequestTypeReport, error) {
-	rows, err := r.db.Query(ctx, helperQueryGetTypeReport)
+	rows, err := r.db.Query(ctx, helperQueryGetTypeReport, utils.CompanyFrom(ctx))
 	if err != nil {
 		return nil, utils.MapPgError(err)
 	}
@@ -461,7 +462,7 @@ func (r *holidayRepository) IsHoliday(ctx context.Context, date time.Time) (bool
 	err := r.db.QueryRow(
 		ctx,
 		helperQueryIsHoliday,
-		date.Format("2006-01-02"),
+		date.Format("2006-01-02"), utils.CompanyFrom(ctx),
 	).Scan(&count)
 	return count > 0, utils.MapPgError(err)
 }

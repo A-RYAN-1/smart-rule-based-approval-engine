@@ -16,6 +16,10 @@ import (
 // report to (0 when no manager exists yet). seed.Accounts sets it on startup.
 var ManagerID int64
 
+// DefaultCompanyID is the company self-registered employees join until companies
+// can onboard themselves. seed.Accounts sets it on startup.
+var DefaultCompanyID int64
+
 // handles authentication and user registration business logic
 type AuthService struct {
 	userRepo    interfaces.UserRepository
@@ -84,6 +88,7 @@ func (s *AuthService) RegisterUser(ctx context.Context, name, email, password st
 
 	// Insert user
 	user := &models.User{
+		CompanyID:    DefaultCompanyID,
 		Name:         name,
 		Email:        email,
 		PasswordHash: hashedPassword,
@@ -128,8 +133,12 @@ func (s *AuthService) LoginUser(ctx context.Context, email, password string) (st
 	if err := utils.CheckPassword(password, user.PasswordHash); err != nil {
 		return "", "", apperrors.ErrInvalidCredentials
 	}
+	// A deactivated employee cannot sign in; the answer is the same as a wrong password.
+	if user.Status != "" && user.Status != "ACTIVE" {
+		return "", "", apperrors.ErrInvalidCredentials
+	}
 
-	token, err := utils.GenerateToken(user.ID, user.Role)
+	token, err := utils.GenerateToken(user.ID, user.Role, user.CompanyID)
 	if err != nil {
 		return "", "", apperrors.ErrOperationFailed
 	}

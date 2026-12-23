@@ -33,7 +33,35 @@ func NewAutoRejectService(
 	}
 }
 
+// AutoRejectExpiredRequests runs once per company, because holidays and requests
+// belong to a company: each pass sees only that company's rows.
 func (s *AutoRejectService) AutoRejectExpiredRequests(ctx context.Context) error {
+	rows, err := s.db.Query(ctx, "SELECT id FROM companies ORDER BY id")
+	if err != nil {
+		return err
+	}
+	var companies []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		companies = append(companies, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range companies {
+		if err := s.autoRejectCompany(utils.WithCompany(ctx, id)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *AutoRejectService) autoRejectCompany(ctx context.Context) error {
 	if err := s.AutoRejectLeaveRequests(ctx); err != nil {
 		return err
 	}

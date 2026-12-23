@@ -34,8 +34,8 @@ func DemoLogins(cfg *config.Config) []Login {
 
 // defaultRules is the rule set the migrations install, per grade.
 const defaultRules = `
-INSERT INTO rules (request_type, condition, action, grade_id)
-SELECT r.request_type::request_type_enum, r.condition::jsonb, 'AUTO_APPROVE', g.id
+INSERT INTO rules (request_type, condition, action, grade_id, company_id)
+SELECT r.request_type::request_type_enum, r.condition::jsonb, 'AUTO_APPROVE', g.id, g.company_id
 FROM (VALUES
   ('LEAVE',    '{"max_days": 3}',      'STANDARD'),
   ('EXPENSE',  '{"max_amount": 5000}', 'STANDARD'),
@@ -47,7 +47,8 @@ FROM (VALUES
   ('DISCOUNT', '{"max_percent": 20}',  'Grade 2'),
   ('DISCOUNT', '{"max_percent": 30}',  'Grade 3')
 ) AS r(request_type, condition, grade_name)
-JOIN grades g ON g.name = r.grade_name`
+JOIN grades g ON g.name = r.grade_name
+JOIN companies c ON c.id = g.company_id AND c.slug = 'default'`
 
 // ResetDemoRules puts the default rules back, so whatever a visitor did
 // with the public admin login, rule history included, is undone by the next daily cron run.
@@ -57,11 +58,11 @@ func ResetDemoRules(ctx context.Context, db interfaces.DB) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, "DELETE FROM rules"); err != nil {
+	if _, err := tx.Exec(ctx, "DELETE FROM rules WHERE company_id = (SELECT id FROM companies WHERE slug = 'default')"); err != nil {
 		return err
 	}
 	// The history of the visitors' edits goes with them; it would describe rules that no longer exist.
-	if _, err := tx.Exec(ctx, "DELETE FROM rule_changes"); err != nil {
+	if _, err := tx.Exec(ctx, "DELETE FROM rule_changes WHERE company_id = (SELECT id FROM companies WHERE slug = 'default')"); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, defaultRules); err != nil {

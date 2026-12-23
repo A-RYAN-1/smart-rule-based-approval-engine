@@ -12,12 +12,12 @@ import (
 )
 
 const (
-	userQueryGetByEmail = `SELECT id, name, email, password_hash, grade_id, role, manager_id, created_at
+	userQueryGetByEmail = `SELECT id, name, email, password_hash, grade_id, role, manager_id, company_id, status, created_at
 		 FROM users WHERE email=$1`
-	userQueryGetByID = `SELECT id, name, email, password_hash, grade_id, role, manager_id, created_at
+	userQueryGetByID = `SELECT id, name, email, password_hash, grade_id, role, manager_id, company_id, status, created_at
 		 FROM users WHERE id=$1`
-	userQueryCreate = `INSERT INTO users (name, email, password_hash, grade_id, role, manager_id)
-		 VALUES ($1, $2, $3, $4, $5, $6)
+	userQueryCreate = `INSERT INTO users (name, email, password_hash, grade_id, role, manager_id, company_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)
 		 RETURNING id`
 	userQueryCheckEmailExists = `SELECT COUNT(*) FROM users WHERE email=$1`
 	userQueryGetRole          = `SELECT role FROM users WHERE id=$1`
@@ -48,6 +48,8 @@ func (r *userRepository) GetByEmail(ctx context.Context, email string) (*models.
 		&user.GradeID,
 		&user.Role,
 		&user.ManagerID,
+		&user.CompanyID,
+		&user.Status,
 		&user.CreatedAt,
 	)
 
@@ -76,6 +78,8 @@ func (r *userRepository) GetByID(ctx context.Context, id int64) (*models.User, e
 		&user.GradeID,
 		&user.Role,
 		&user.ManagerID,
+		&user.CompanyID,
+		&user.Status,
 		&user.CreatedAt,
 	)
 
@@ -101,6 +105,7 @@ func (r *userRepository) Create(ctx context.Context, tx interfaces.Tx, user *mod
 		user.GradeID,
 		user.Role,
 		user.ManagerID,
+		user.CompanyID,
 	).Scan(&userID)
 
 	if err != nil {

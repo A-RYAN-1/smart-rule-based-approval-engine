@@ -31,7 +31,7 @@ const (
 	aggQueryFetchPendingLeavesForAdmin = `
 		SELECT lr.id, lr.employee_id, u.name, lr.from_date, lr.to_date, lr.days, lr.leave_type, lr.reason, lr.status::TEXT, lr.created_at, lr.rule_id, lr.rule_limit
 		FROM leave_requests lr JOIN users u ON lr.employee_id = u.id
-		WHERE lr.status = 'PENDING'
+		WHERE lr.status = 'PENDING' AND lr.company_id = $1
 	`
 	aggQueryFetchPendingExpensesForManager = `
 		SELECT er.id, er.employee_id, u.name, er.amount, er.category, er.reason, er.status::TEXT, er.created_at, er.rule_id, er.rule_limit
@@ -41,7 +41,7 @@ const (
 	aggQueryFetchPendingExpensesForAdmin = `
 		SELECT er.id, er.employee_id, u.name, er.amount, er.category, er.reason, er.status::TEXT, er.created_at, er.rule_id, er.rule_limit
 		FROM expense_requests er JOIN users u ON er.employee_id = u.id
-		WHERE er.status = 'PENDING'
+		WHERE er.status = 'PENDING' AND er.company_id = $1
 	`
 	aggQueryFetchPendingDiscountsForManager = `
 		SELECT dr.id, dr.employee_id, u.name, dr.discount_percentage, dr.reason, dr.status::TEXT, dr.created_at, dr.rule_id, dr.rule_limit
@@ -51,7 +51,7 @@ const (
 	aggQueryFetchPendingDiscountsForAdmin = `
 		SELECT dr.id, dr.employee_id, u.name, dr.discount_percentage, dr.reason, dr.status::TEXT, dr.created_at, dr.rule_id, dr.rule_limit
 		FROM discount_requests dr JOIN users u ON dr.employee_id = u.id
-		WHERE dr.status = 'PENDING'
+		WHERE dr.status = 'PENDING' AND dr.company_id = $1
 	`
 )
 
@@ -144,7 +144,7 @@ func (r *aggregatedRepository) fetchPendingRequests(ctx context.Context, query, 
 	if approverID > 0 {
 		rows, err = r.db.Query(ctx, query, approverID)
 	} else {
-		rows, err = r.db.Query(ctx, query)
+		rows, err = r.db.Query(ctx, query, utils.CompanyFrom(ctx))
 	}
 	if err != nil {
 		return nil, utils.MapPgError(err)

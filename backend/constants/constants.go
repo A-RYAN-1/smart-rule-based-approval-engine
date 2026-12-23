@@ -4,6 +4,8 @@ const (
 	RoleEmployee = "EMPLOYEE"
 	RoleManager  = "MANAGER"
 	RoleAdmin    = "ADMIN"
+	RoleHR       = "HR"
+	RoleCXO      = "CXO"
 
 	StatusPending      = "PENDING"
 	StatusApproved     = "APPROVED"

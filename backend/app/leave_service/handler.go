@@ -241,7 +241,7 @@ func handleApprovalError(c *gin.Context, err error) {
 
 	switch err {
 	case apperrors.ErrUnauthorizedApprover, apperrors.ErrUnauthorizedRole,
-		apperrors.ErrUnauthorizedApproval, apperrors.ErrManagerNeedsAdmin, apperrors.ErrSelfApprovalNotAllowed:
+		apperrors.ErrUnauthorizedApproval, apperrors.ErrManagerNeedsAdmin, apperrors.ErrEmployeeCannotApprove, apperrors.ErrAdminRequestNotAllowed, apperrors.ErrSelfApprovalNotAllowed:
 		status = http.StatusForbidden
 	case apperrors.ErrLeaveRequestNotFound, apperrors.ErrUserNotFound:
 		status = http.StatusNotFound

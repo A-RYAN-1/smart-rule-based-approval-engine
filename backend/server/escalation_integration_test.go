@@ -175,6 +175,7 @@ func TestEscalation(t *testing.T) {
 		}
 	}
 	decide("another team's manager", otherT, 403)
+	decide("an employee", empT, 403)
 	decide("the senior manager before it is escalated", seniorT, 403)
 
 	runAt(2) // Wednesday, working day 2

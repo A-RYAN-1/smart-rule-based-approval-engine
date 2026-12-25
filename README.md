@@ -36,7 +36,7 @@
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-23 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
+<p align="center"><sub>Last updated: 2026-12-25 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
 
 ---
 
@@ -109,6 +109,9 @@ whatever a visitor changes with the admin account is undone. You can also sign u
     <td colspan="2"><img src="docs/images/admin-rule-history.png" alt="Rules page, Change history card: each entry names the admin, the rule and the limit before and after, with the time"><p align="center"><sub>Admin: who changed which limit, newest first, from the audit rows written with each rule edit</sub></p></td>
   </tr>
   <tr>
+    <td colspan="2"><img src="docs/images/admin-escalation.png" alt="Rules page, Escalation card: working days for leave, expense and discount requests, each 3, with a Save limits button"><p align="center"><sub>Admin: how many working days a request may wait before it also goes to the next approver</sub></p></td>
+  </tr>
+  <tr>
     <td colspan="2"><img src="docs/images/api-docs.png" alt="Swagger UI at /api/docs listing the 11 organisation operations: departments, designations, employees, manager moves and history, and the reporting tree"><p align="center"><sub>The API reference at /api/docs, here the organisation operations, served by the app and checked against its routes</sub></p></td>
   </tr>
 </table>
@@ -125,6 +128,9 @@ whatever a visitor changes with the admin account is undone. You can also sign u
   can cancel their own pending requests.
 - **Nightly auto-reject** of requests still pending after 7 working days (weekends and admin-set
   holidays skipped), at midnight India time.
+- **Escalation**: a request nobody decides within a set number of working days (0 to 6 per request type, 3 by
+  default, 0 for off) also goes to the next approver up the reporting tree, once. An inactive manager is
+  skipped, and the requester sees when it moved and to whom. See [docs/escalation.md](docs/escalation.md).
 - **Roles**: employee, manager, HR, CXO and admin, enforced on the server from the signed session token.
   Sign-up only ever creates employees.
 - **Company data separation**: every user, grade, rule, holiday, rule change and request belongs to one
@@ -412,6 +418,10 @@ runs the nightly job in-process.
   save left two rows). The card shows the newest 20 entries; it has no export and no undo.
 - Rules have no unique index on request type and grade, so two admins creating the same rule at the same
   moment could leave two rows; the create path locks the existing rule but cannot lock one that is not there yet.
+- Nobody is notified of an escalation yet: the request appears in the next approver's list. It happens once;
+  further levels come with approval chains. The steps are tested on Postgres in CI with a moving clock; on the
+  live demo the limits and lists were checked on 2026-12-25, but no request there has been old enough to escalate.
+- Any manager can decide any employee's request in the company through the API, not only their own team's.
 - Requests made before 2026-10-22 keep the calendar-day count they were applied with.
 - Requests filed before 2026-11-21 have no stored limit, so their explanation names the rule and says the limit
   was not recorded (checked on the demo, 2026-11-21). The explanation is on the requester's own lists and
@@ -427,6 +437,7 @@ runs the nightly job in-process.
 
 **Planned**
 
+- [ ] Managers decide only for their own reports and requests escalated to them
 - [ ] Home dashboard by role, with the first screens for the organisation data
 - [ ] Audit the pages behind login for accessibility and performance
 - [ ] Responsive layout: collapse the sidebar on narrow screens

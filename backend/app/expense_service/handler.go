@@ -220,7 +220,7 @@ func handleExpenseApprovalError(c *gin.Context, err error) {
 
 	switch err {
 	case apperrors.ErrUnauthorizedApprover, apperrors.ErrUnauthorizedRole,
-		apperrors.ErrUnauthorizedApproval, apperrors.ErrManagerNeedsAdmin,
+		apperrors.ErrUnauthorizedApproval, apperrors.ErrManagerNeedsAdmin, apperrors.ErrEmployeeCannotApprove, apperrors.ErrAdminRequestNotAllowed,
 		apperrors.ErrSelfApprovalNotAllowed:
 		status = http.StatusForbidden
 	case apperrors.ErrExpenseRequestNotFound, apperrors.ErrUserNotFound:

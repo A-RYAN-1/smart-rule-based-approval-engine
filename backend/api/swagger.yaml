@@ -220,6 +220,23 @@ components:
         limit: { type: number, nullable: true, description: "The limit of that rule when the request was filed; null for requests filed before limits were recorded" }
         text: { type: string, example: "Approved by the system: 2 days is within the limit of 3 days set by rule #7." }
 
+    Escalation:
+      type: object
+      description: "Present only when the request was escalated."
+      properties:
+        escalated_at: { type: string, format: date-time }
+        to: { type: string, description: "The next approver, or the administrators when nobody above can decide it" }
+        text: { type: string, example: "Nobody decided this within 3 working days, so it also went to Meera." }
+
+    EscalationLimits:
+      type: object
+      required: [LEAVE, EXPENSE, DISCOUNT]
+      additionalProperties: false
+      properties:
+        LEAVE: { type: integer, minimum: 0, maximum: 6, example: 3 }
+        EXPENSE: { type: integer, minimum: 0, maximum: 6, example: 3 }
+        DISCOUNT: { type: integer, minimum: 0, maximum: 6, example: 3 }
+
     LeaveRequestItem:
       type: object
       properties:
@@ -233,6 +250,7 @@ components:
         approval_comment: { type: string }
         created_at: { type: string, format: date-time }
         decision: { $ref: '#/components/schemas/Decision' }
+        escalation: { $ref: '#/components/schemas/Escalation' }
         employee: { type: string, description: "Name of the requester; pending lists only" }
         user_id: { type: integer, format: int64, description: "Requester; pending lists only" }
 
@@ -247,6 +265,7 @@ components:
         approval_comment: { type: string }
         created_at: { type: string, format: date-time }
         decision: { $ref: '#/components/schemas/Decision' }
+        escalation: { $ref: '#/components/schemas/Escalation' }
         employee: { type: string, description: "Pending lists only" }
         user_id: { type: integer, format: int64, description: "Pending lists only" }
 
@@ -260,6 +279,7 @@ components:
         approval_comment: { type: string }
         created_at: { type: string, format: date-time }
         decision: { $ref: '#/components/schemas/Decision' }
+        escalation: { $ref: '#/components/schemas/Escalation' }
         employee: { type: string, description: "Pending lists only" }
         user_id: { type: integer, format: int64, description: "Pending lists only" }
 
@@ -1440,6 +1460,50 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/admin/escalation-limits:
+    get:
+      tags: [Admin]
+      summary: Working days before an undecided request is escalated
+      responses:
+        '200':
+          description: The limit per request type
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/EscalationLimits' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Admin]
+      summary: Set the escalation limits
+      description: |
+        Sets all three limits. The nightly job applies them: a pending request that has waited that
+        many working days also goes to the next approver up the reporting tree, once. 0 turns
+        escalation off for that type.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EscalationLimits' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422':
+          description: A limit is missing or outside 0 to 6
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
 
   /api/admin/rules/{id}:
     put:

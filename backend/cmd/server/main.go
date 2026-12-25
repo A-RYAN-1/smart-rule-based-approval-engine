@@ -53,7 +53,7 @@ func main() {
 			loc = time.FixedZone("IST", 5*60*60+30*60)
 		}
 		c := cron.New(cron.WithLocation(loc))
-		if _, err := c.AddFunc("0 0 * * *", func() { jobs.RunAutoRejectJob(ctx, app.AutoReject) }); err != nil {
+		if _, err := c.AddFunc("0 0 * * *", func() { _ = jobs.RunNightlyJob(ctx, app.AutoReject, app.Escalations) }); err != nil {
 			log.Fatal(err)
 		}
 		c.Start()

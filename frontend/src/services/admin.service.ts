@@ -21,6 +21,9 @@ export interface RuleDryRun {
     summary: { history_total: number; current_auto: number; draft_auto: number; newly_auto: number; no_longer_auto: number };
 }
 
+/** Working days per request type before an undecided request is escalated; 0 is off. */
+export type EscalationLimits = Record<'LEAVE' | 'EXPENSE' | 'DISCOUNT', number>;
+
 export const adminService = {
     // Holidays
     async getHolidays(limit = 10, offset = 0): Promise<Holiday[]> {
@@ -90,6 +93,15 @@ export const adminService = {
         const response = await api.get<unknown>(`/admin/rules/history?limit=${limit}&offset=${offset}`);
         const data = unwrap<RuleChange[]>(response.data);
         return Array.isArray(data) ? data : [];
+    },
+
+    async getEscalationLimits(): Promise<EscalationLimits> {
+        const response = await api.get<unknown>('/admin/escalation-limits');
+        return unwrap<EscalationLimits>(response.data);
+    },
+
+    async setEscalationLimits(limits: EscalationLimits): Promise<void> {
+        await api.put('/admin/escalation-limits', limits);
     },
 
     async deleteRule(id: number): Promise<void> {

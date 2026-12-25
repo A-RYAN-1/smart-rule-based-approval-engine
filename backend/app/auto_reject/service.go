@@ -2,9 +2,12 @@ package auto_reject
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"github.com/ankita-advitot/rule_based_approval_engine/constants"
 	"github.com/ankita-advitot/rule_based_approval_engine/interfaces"
+	"github.com/ankita-advitot/rule_based_approval_engine/pkg/apperrors"
 	"github.com/ankita-advitot/rule_based_approval_engine/pkg/utils"
 )
 
@@ -62,54 +65,25 @@ func (s *AutoRejectService) AutoRejectExpiredRequests(ctx context.Context) error
 }
 
 func (s *AutoRejectService) autoRejectCompany(ctx context.Context) error {
-	if err := s.AutoRejectLeaveRequests(ctx); err != nil {
-		return err
-	}
-	if err := s.AutoRejectExpenseRequests(ctx); err != nil {
-		return err
-	}
-	if err := s.AutoRejectDiscountRequests(ctx); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (s *AutoRejectService) AutoRejectLeaveRequests(ctx context.Context) error {
-	requests, err := s.leaveRepo.GetPendingRequests(ctx)
-	if err != nil {
-		return err
-	}
-
-	now := time.Now()
-
-	for _, req := range requests {
-		id := req.ID
-		createdAt := req.CreatedAt
-
-		workingDays := utils.CountWorkingDays(createdAt, now, func(d time.Time) bool {
-			isHoliday, _ := s.holidayRepo.IsHoliday(ctx, d)
-			return isHoliday
-		})
-
-		if workingDays >= 7 {
-			tx, err := s.db.Begin(ctx)
-			if err != nil {
-				return err
-			}
-			err = s.leaveRepo.UpdateStatus(ctx, tx, id, "AUTO_REJECTED", 0, "Auto rejected after 7 working days")
-			if err != nil {
-				tx.Rollback(ctx)
-				return err
-			}
-			tx.Commit(ctx)
+	for _, repo := range []requestRepository{s.leaveRepo, s.expenseRepo, s.discountRepo} {
+		if err := s.autoReject(ctx, repo); err != nil {
+			return err
 		}
 	}
-
 	return nil
 }
 
-func (s *AutoRejectService) AutoRejectExpenseRequests(ctx context.Context) error {
-	requests, err := s.expenseRepo.GetPendingRequests(ctx)
+// requestRepository is what the three request repositories share.
+type requestRepository interface {
+	GetPendingRequests(ctx context.Context) ([]struct {
+		ID        int64
+		CreatedAt time.Time
+	}, error)
+	UpdateStatus(ctx context.Context, tx interfaces.Tx, requestID int64, status string, approverID int64, comment string) error
+}
+
+func (s *AutoRejectService) autoReject(ctx context.Context, repo requestRepository) error {
+	requests, err := repo.GetPendingRequests(ctx)
 	if err != nil {
 		return err
 	}
@@ -117,59 +91,29 @@ func (s *AutoRejectService) AutoRejectExpenseRequests(ctx context.Context) error
 	now := time.Now()
 
 	for _, req := range requests {
-		id := req.ID
-		createdAt := req.CreatedAt
-
-		workingDays := utils.CountWorkingDays(createdAt, now, func(d time.Time) bool {
+		workingDays := utils.CountWorkingDays(req.CreatedAt, now, func(d time.Time) bool {
 			isHoliday, _ := s.holidayRepo.IsHoliday(ctx, d)
 			return isHoliday
 		})
-
-		if workingDays >= 7 {
-			tx, err := s.db.Begin(ctx)
-			if err != nil {
-				return err
-			}
-			err = s.expenseRepo.UpdateStatus(ctx, tx, id, "AUTO_REJECTED", 0, "Auto rejected after 7 working days")
-			if err != nil {
-				tx.Rollback(ctx)
-				return err
-			}
-			tx.Commit(ctx)
+		if workingDays < 7 {
+			continue
 		}
-	}
 
-	return nil
-}
-
-func (s *AutoRejectService) AutoRejectDiscountRequests(ctx context.Context) error {
-	requests, err := s.discountRepo.GetPendingRequests(ctx)
-	if err != nil {
-		return err
-	}
-
-	now := time.Now()
-
-	for _, req := range requests {
-		id := req.ID
-		createdAt := req.CreatedAt
-
-		workingDays := utils.CountWorkingDays(createdAt, now, func(d time.Time) bool {
-			isHoliday, _ := s.holidayRepo.IsHoliday(ctx, d)
-			return isHoliday
-		})
-
-		if workingDays >= 7 {
-			tx, err := s.db.Begin(ctx)
-			if err != nil {
-				return err
+		tx, err := s.db.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		err = repo.UpdateStatus(ctx, tx, req.ID, constants.StatusAutoRejected, 0, "Auto rejected after 7 working days")
+		if err != nil {
+			_ = tx.Rollback(ctx)
+			// Someone decided it after the list was read: their decision stands.
+			if errors.Is(err, apperrors.ErrRequestNotPending) || errors.Is(err, apperrors.ErrDiscountRequestNotPending) {
+				continue
 			}
-			err = s.discountRepo.UpdateStatus(ctx, tx, id, "AUTO_REJECTED", 0, "Auto rejected after 7 working days")
-			if err != nil {
-				tx.Rollback(ctx)
-				return err
-			}
-			tx.Commit(ctx)
+			return err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return err
 		}
 	}
 

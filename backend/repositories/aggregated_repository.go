@@ -26,7 +26,7 @@ const (
 	aggQueryFetchPendingLeavesForManager = `
 		SELECT lr.id, lr.employee_id, u.name, lr.from_date, lr.to_date, lr.days, lr.leave_type, lr.reason, lr.status::TEXT, lr.created_at, lr.rule_id, lr.rule_limit
 		FROM leave_requests lr JOIN users u ON lr.employee_id = u.id
-		WHERE lr.status = 'PENDING' AND u.manager_id = $1
+		WHERE lr.status = 'PENDING' AND (u.manager_id = $1 OR EXISTS (SELECT 1 FROM request_escalations e WHERE e.request_type='LEAVE' AND e.request_id=lr.id AND e.to_approver_id = $1))
 	`
 	aggQueryFetchPendingLeavesForAdmin = `
 		SELECT lr.id, lr.employee_id, u.name, lr.from_date, lr.to_date, lr.days, lr.leave_type, lr.reason, lr.status::TEXT, lr.created_at, lr.rule_id, lr.rule_limit
@@ -36,7 +36,7 @@ const (
 	aggQueryFetchPendingExpensesForManager = `
 		SELECT er.id, er.employee_id, u.name, er.amount, er.category, er.reason, er.status::TEXT, er.created_at, er.rule_id, er.rule_limit
 		FROM expense_requests er JOIN users u ON er.employee_id = u.id
-		WHERE er.status = 'PENDING' AND u.manager_id = $1
+		WHERE er.status = 'PENDING' AND (u.manager_id = $1 OR EXISTS (SELECT 1 FROM request_escalations e WHERE e.request_type='EXPENSE' AND e.request_id=er.id AND e.to_approver_id = $1))
 	`
 	aggQueryFetchPendingExpensesForAdmin = `
 		SELECT er.id, er.employee_id, u.name, er.amount, er.category, er.reason, er.status::TEXT, er.created_at, er.rule_id, er.rule_limit
@@ -46,7 +46,7 @@ const (
 	aggQueryFetchPendingDiscountsForManager = `
 		SELECT dr.id, dr.employee_id, u.name, dr.discount_percentage, dr.reason, dr.status::TEXT, dr.created_at, dr.rule_id, dr.rule_limit
 		FROM discount_requests dr JOIN users u ON dr.employee_id = u.id
-		WHERE dr.status = 'PENDING' AND u.manager_id = $1
+		WHERE dr.status = 'PENDING' AND (u.manager_id = $1 OR EXISTS (SELECT 1 FROM request_escalations e WHERE e.request_type='DISCOUNT' AND e.request_id=dr.id AND e.to_approver_id = $1))
 	`
 	aggQueryFetchPendingDiscountsForAdmin = `
 		SELECT dr.id, dr.employee_id, u.name, dr.discount_percentage, dr.reason, dr.status::TEXT, dr.created_at, dr.rule_id, dr.rule_limit
@@ -135,6 +135,7 @@ func (r *aggregatedRepository) GetPendingAllRequests(ctx context.Context, role s
 		}
 	}
 
+	err = r.addAllEscalations(ctx, leaves, expenses, discounts)
 	return
 }
 
@@ -413,7 +414,7 @@ func (r *aggregatedRepository) GetMyLeaveRequests(ctx context.Context, userID in
 	for i, v := range res {
 		data[i] = v.data
 	}
-	return data, total, nil
+	return data, total, addEscalations(ctx, r.db, "LEAVE", data)
 }
 
 func (r *aggregatedRepository) GetMyExpenseRequests(ctx context.Context, userID int64, limit, offset int) ([]map[string]interface{}, int, error) {
@@ -440,7 +441,7 @@ func (r *aggregatedRepository) GetMyExpenseRequests(ctx context.Context, userID 
 	for i, v := range res {
 		data[i] = v.data
 	}
-	return data, total, nil
+	return data, total, addEscalations(ctx, r.db, "EXPENSE", data)
 }
 
 func (r *aggregatedRepository) GetMyDiscountRequests(ctx context.Context, userID int64, limit, offset int) ([]map[string]interface{}, int, error) {
@@ -467,7 +468,7 @@ func (r *aggregatedRepository) GetMyDiscountRequests(ctx context.Context, userID
 	for i, v := range res {
 		data[i] = v.data
 	}
-	return data, total, nil
+	return data, total, addEscalations(ctx, r.db, "DISCOUNT", data)
 }
 func (r *aggregatedRepository) GetMyAllRequests(ctx context.Context, userID int64, limit, offset int) (leaves []map[string]interface{}, expenses []map[string]interface{}, discounts []map[string]interface{}, total int, err error) {
 	leaves = []map[string]interface{}{}
@@ -518,5 +519,16 @@ func (r *aggregatedRepository) GetMyAllRequests(ctx context.Context, userID int6
 		}
 	}
 
+	err = r.addAllEscalations(ctx, leaves, expenses, discounts)
 	return
+}
+
+func (r *aggregatedRepository) addAllEscalations(ctx context.Context, leaves, expenses, discounts []map[string]interface{}) error {
+	if err := addEscalations(ctx, r.db, "LEAVE", leaves); err != nil {
+		return err
+	}
+	if err := addEscalations(ctx, r.db, "EXPENSE", expenses); err != nil {
+		return err
+	}
+	return addEscalations(ctx, r.db, "DISCOUNT", discounts)
 }

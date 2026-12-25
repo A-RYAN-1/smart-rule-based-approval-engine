@@ -31,6 +31,7 @@ import { RequestType, ApprovalRule, RuleCondition } from '@/types';
 import { Navigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { RuleDrafter } from '@/components/RuleDrafter';
+import { EscalationLimits } from '@/components/EscalationLimits';
 import { RuleHistory } from '@/components/RuleHistory';
 
 export default function RulesManagementPage() {
@@ -338,6 +339,8 @@ export default function RulesManagementPage() {
             </CardContent>
           </Card>
         ))}
+
+        <EscalationLimits />
 
         <RuleHistory />
 

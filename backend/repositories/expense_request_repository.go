@@ -21,13 +21,13 @@ const (
 		 WHERE id=$1 AND company_id=$2`
 	expenseQueryUpdateStatus = `UPDATE expense_requests
 		 SET status=$1,
-		     approved_by_id=$2,
+		     approved_by_id=NULLIF($2::bigint, 0),
 		     approval_comment=$3
-		 WHERE id=$4 AND company_id=$5`
+		 WHERE id=$4 AND company_id=$5 AND status='PENDING'`
 	expenseQueryGetPendingForManager = `SELECT er.id, er.employee_id, u.name, er.amount, er.category, er.reason, er.created_at 
 		 FROM expense_requests er
 		 JOIN users u ON er.employee_id = u.id
-		 WHERE er.status='PENDING' AND u.manager_id=$1
+		 WHERE er.status='PENDING' AND (u.manager_id=$1 OR EXISTS (SELECT 1 FROM request_escalations e WHERE e.request_type='EXPENSE' AND e.request_id=er.id AND e.to_approver_id=$1))
 		 ORDER BY er.created_at DESC
 		 LIMIT $2 OFFSET $3`
 	expenseQueryGetPendingForAdmin = `SELECT er.id, er.employee_id, u.name, er.amount, er.category, er.reason, er.created_at
@@ -38,7 +38,7 @@ const (
 		 LIMIT $1 OFFSET $2`
 	expenseQueryCancel                 = `UPDATE expense_requests SET status='CANCELLED' WHERE id=$1`
 	expenseQueryGetPendingRequests     = "SELECT id, created_at FROM expense_requests WHERE status='PENDING' AND company_id=$1"
-	expenseQueryCountPendingForManager = `SELECT COUNT(*) FROM expense_requests er JOIN users u ON er.employee_id = u.id WHERE er.status='PENDING' AND u.manager_id=$1`
+	expenseQueryCountPendingForManager = `SELECT COUNT(*) FROM expense_requests er JOIN users u ON er.employee_id = u.id WHERE er.status='PENDING' AND (u.manager_id=$1 OR EXISTS (SELECT 1 FROM request_escalations e WHERE e.request_type='EXPENSE' AND e.request_id=er.id AND e.to_approver_id=$1))`
 	expenseQueryCountPendingForAdmin   = `SELECT COUNT(*) FROM expense_requests WHERE status='PENDING' AND company_id=$1`
 )
 
@@ -89,13 +89,18 @@ func (r *expenseRequestRepository) GetByID(ctx context.Context, tx interfaces.Tx
 }
 
 func (r *expenseRequestRepository) UpdateStatus(ctx context.Context, tx interfaces.Tx, requestID int64, status string, approverID int64, comment string) error {
-	_, err := tx.Exec(
+	tag, err := tx.Exec(
 		ctx,
 		expenseQueryUpdateStatus,
 		status, approverID, comment, requestID, utils.CompanyFrom(ctx),
 	)
-
-	return utils.MapPgError(err)
+	if err != nil {
+		return utils.MapPgError(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return apperrors.ErrRequestNotPending
+	}
+	return nil
 }
 
 func (r *expenseRequestRepository) GetPendingForManager(ctx context.Context, managerID int64, limit, offset int) ([]map[string]interface{}, int, error) {
@@ -144,7 +149,7 @@ func (r *expenseRequestRepository) GetPendingForManager(ctx context.Context, man
 		})
 	}
 
-	return result, total, nil
+	return result, total, addEscalations(ctx, r.db, "EXPENSE", result)
 }
 
 func (r *expenseRequestRepository) GetPendingForAdmin(ctx context.Context, limit, offset int) ([]map[string]interface{}, int, error) {
@@ -193,7 +198,7 @@ func (r *expenseRequestRepository) GetPendingForAdmin(ctx context.Context, limit
 		})
 	}
 
-	return result, total, nil
+	return result, total, addEscalations(ctx, r.db, "EXPENSE", result)
 }
 
 func (r *expenseRequestRepository) Cancel(ctx context.Context, tx interfaces.Tx, requestID int64) error {

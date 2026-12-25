@@ -22,14 +22,14 @@ const (
 		 WHERE id=$1 AND company_id=$2`
 	leaveQueryUpdateStatus = `UPDATE leave_requests
 		 SET status=$1,
-		     approved_by_id=$2,
+		     approved_by_id=NULLIF($2::bigint, 0),
 		     approval_comment=$3
-		 WHERE id=$4 AND company_id=$5`
+		 WHERE id=$4 AND company_id=$5 AND status='PENDING'`
 	leaveQueryGetPendingForManager = `SELECT lr.id, lr.employee_id, u.name, lr.from_date, lr.to_date, lr.days, lr.leave_type, lr.reason, lr.created_at 
 		 FROM leave_requests lr
 		 JOIN users u ON lr.employee_id = u.id
 		 WHERE lr.status='PENDING'
-		   AND u.manager_id=$1
+		   AND (u.manager_id=$1 OR EXISTS (SELECT 1 FROM request_escalations e WHERE e.request_type='LEAVE' AND e.request_id=lr.id AND e.to_approver_id=$1))
 		 ORDER BY lr.created_at DESC
 		 LIMIT $2 OFFSET $3`
 	leaveQueryGetPendingForAdmin = `SELECT lr.id, lr.employee_id, u.name, lr.from_date, lr.to_date, lr.days, lr.leave_type, lr.reason, lr.created_at
@@ -47,7 +47,7 @@ const (
 		 LIMIT 1`
 	leaveQueryCancel                 = `UPDATE leave_requests SET status='CANCELLED' WHERE id=$1`
 	leaveQueryGetPendingRequests     = "SELECT id, created_at FROM leave_requests WHERE status='PENDING' AND company_id=$1"
-	leaveQueryCountPendingForManager = `SELECT COUNT(*) FROM leave_requests lr JOIN users u ON lr.employee_id = u.id WHERE lr.status='PENDING' AND u.manager_id=$1`
+	leaveQueryCountPendingForManager = `SELECT COUNT(*) FROM leave_requests lr JOIN users u ON lr.employee_id = u.id WHERE lr.status='PENDING' AND (u.manager_id=$1 OR EXISTS (SELECT 1 FROM request_escalations e WHERE e.request_type='LEAVE' AND e.request_id=lr.id AND e.to_approver_id=$1))`
 	leaveQueryCountPendingForAdmin   = `SELECT COUNT(*) FROM leave_requests WHERE status='PENDING' AND company_id=$1`
 )
 
@@ -99,13 +99,18 @@ func (r *leaveRequestRepository) GetByID(ctx context.Context, tx interfaces.Tx, 
 }
 
 func (r *leaveRequestRepository) UpdateStatus(ctx context.Context, tx interfaces.Tx, requestID int64, status string, approverID int64, comment string) error {
-	_, err := tx.Exec(
+	tag, err := tx.Exec(
 		ctx,
 		leaveQueryUpdateStatus,
 		status, approverID, comment, requestID, utils.CompanyFrom(ctx),
 	)
-
-	return utils.MapPgError(err)
+	if err != nil {
+		return utils.MapPgError(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return apperrors.ErrRequestNotPending
+	}
+	return nil
 }
 
 func (r *leaveRequestRepository) GetPendingForManager(ctx context.Context, managerID int64, limit, offset int) ([]map[string]interface{}, int, error) {
@@ -158,7 +163,7 @@ func (r *leaveRequestRepository) GetPendingForManager(ctx context.Context, manag
 		})
 	}
 
-	return result, total, nil
+	return result, total, addEscalations(ctx, r.db, "LEAVE", result)
 }
 
 func (r *leaveRequestRepository) GetPendingForAdmin(ctx context.Context, limit, offset int) ([]map[string]interface{}, int, error) {
@@ -211,7 +216,7 @@ func (r *leaveRequestRepository) GetPendingForAdmin(ctx context.Context, limit, 
 		})
 	}
 
-	return result, total, nil
+	return result, total, addEscalations(ctx, r.db, "LEAVE", result)
 }
 
 func (r *leaveRequestRepository) CheckOverlap(ctx context.Context, userID int64, fromDate, toDate time.Time) (bool, error) {

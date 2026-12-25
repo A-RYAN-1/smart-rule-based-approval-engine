@@ -50,7 +50,7 @@ FROM (VALUES
 JOIN grades g ON g.name = r.grade_name
 JOIN companies c ON c.id = g.company_id AND c.slug = 'default'`
 
-// ResetDemoRules puts the default rules back, so whatever a visitor did
+// ResetDemoRules puts the default rules and escalation limits back, so whatever a visitor did
 // with the public admin login, rule history included, is undone by the next daily cron run.
 func ResetDemoRules(ctx context.Context, db interfaces.DB) error {
 	tx, err := db.Begin(ctx)
@@ -63,6 +63,9 @@ func ResetDemoRules(ctx context.Context, db interfaces.DB) error {
 	}
 	// The history of the visitors' edits goes with them; it would describe rules that no longer exist.
 	if _, err := tx.Exec(ctx, "DELETE FROM rule_changes WHERE company_id = (SELECT id FROM companies WHERE slug = 'default')"); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM escalation_limits WHERE company_id = (SELECT id FROM companies WHERE slug = 'default')"); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, defaultRules); err != nil {

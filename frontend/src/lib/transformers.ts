@@ -1,4 +1,4 @@
-import { LeaveRequest, ExpenseRequest, DiscountRequest, Decision, DecisionKind, Holiday, RequestStatus, ApprovalRule, LeaveType, RuleCondition } from '@/types';
+import { LeaveRequest, ExpenseRequest, DiscountRequest, Decision, DecisionKind, Escalation, Holiday, RequestStatus, ApprovalRule, LeaveType, RuleCondition } from '@/types';
 import type { RawRecord } from '@/lib/api';
 
 export const normalizeStatus = (status: string | undefined | null): RequestStatus => {
@@ -68,6 +68,14 @@ export const transformDecision = (raw: unknown): Decision | undefined => {
     };
 };
 
+const transformEscalation = (raw: unknown): Escalation | undefined => {
+    if (!raw || typeof raw !== 'object') return undefined;
+    const e = raw as RawRecord;
+    const at = str(e.escalated_at);
+    const text = str(e.text);
+    return at && text ? { at, text, to: str(e.to) ?? '' } : undefined;
+};
+
 export const transformLeaveRequest = (data: RawRecord): LeaveRequest => {
     const created = safeExtractDate(data, DATE_KEYS);
     const reason = safeExtractString(data, REASON_KEYS);
@@ -85,6 +93,7 @@ export const transformLeaveRequest = (data: RawRecord): LeaveRequest => {
         status: normalizeStatus(str(data.status)),
         statusReason: comment,
         decision: transformDecision(data.decision),
+        escalation: transformEscalation(data.escalation),
         createdAt: created || FALLBACK_DATE,
         updatedAt: safeExtractDate(data, ['updated_at', 'updatedAt']) || created || FALLBACK_DATE,
     };
@@ -106,6 +115,7 @@ export const transformExpenseRequest = (data: RawRecord): ExpenseRequest => {
         status: normalizeStatus(str(data.status)),
         statusReason: comment,
         decision: transformDecision(data.decision),
+        escalation: transformEscalation(data.escalation),
         createdAt: created || FALLBACK_DATE,
         updatedAt: safeExtractDate(data, ['updated_at', 'updatedAt']) || created || FALLBACK_DATE,
     };
@@ -126,6 +136,7 @@ export const transformDiscountRequest = (data: RawRecord): DiscountRequest => {
         status: normalizeStatus(str(data.status)),
         statusReason: comment,
         decision: transformDecision(data.decision),
+        escalation: transformEscalation(data.escalation),
         createdAt: created || FALLBACK_DATE,
         updatedAt: safeExtractDate(data, ['updated_at', 'updatedAt']) || created || FALLBACK_DATE,
     };

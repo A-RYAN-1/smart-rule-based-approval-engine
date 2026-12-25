@@ -110,7 +110,9 @@ func TestEscalation(t *testing.T) {
 	for _, u := range []int64{emp, direct} {
 		exec(`INSERT INTO leaves (user_id, total_allocated, remaining_count) VALUES ($1, 30, 30)`, u)
 	}
+	person("other", "MANAGER", "ACTIVE", nil)
 	admin, seniorT, directT, empT := login("admin"), login("senior"), login("direct"), login("emp")
+	otherT := login("other")
 
 	// Limits: defaults, then saved, admin only, checked.
 	limitsPath := "/api/admin/escalation-limits"
@@ -159,6 +161,21 @@ func TestEscalation(t *testing.T) {
 		}
 		return nil
 	}
+
+	// A manager decides only for their own reports and what was escalated to them.
+	expense := id(`INSERT INTO expense_requests (employee_id, amount, category, reason, status, company_id, created_at)
+		VALUES ($1, 9000, 'TRAVEL', 'visit', 'PENDING', $2, now()) RETURNING id`, emp, company)
+	discount := id(`SELECT id FROM discount_requests WHERE employee_id=$1`, emp)
+	decide := func(who, token string, expected int) {
+		t.Helper()
+		for _, path := range []string{fmt.Sprintf("leaves/%d", empLeave), fmt.Sprintf("expenses/%d", expense), fmt.Sprintf("discounts/%d", discount)} {
+			for _, verb := range []string{"approve", "reject"} {
+				want(who+" "+verb+" "+path, first(call("POST", "/api/"+path+"/"+verb, token, map[string]string{"comment": "x"})), expected)
+			}
+		}
+	}
+	decide("another team's manager", otherT, 403)
+	decide("the senior manager before it is escalated", seniorT, 403)
 
 	runAt(2) // Wednesday, working day 2
 	if n := escalations(); n != 0 {

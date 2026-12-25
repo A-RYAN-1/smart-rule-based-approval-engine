@@ -215,8 +215,39 @@ func TestApproveLeave_DeductsStoredDays(t *testing.T) {
 		FromDate: day("2031-03-07"), ToDate: day("2031-03-10"), Days: 2,
 	}, nil)
 	userRepo.EXPECT().GetRole(ctx, tx, employeeID).Return(constants.RoleEmployee, nil)
+	tx.EXPECT().QueryRow(ctx, mock.Anything, requestID, approverID, "LEAVE").Return(allowed(true))
 	balanceRepo.EXPECT().DeductLeaveBalance(ctx, tx, employeeID, 2).Return(nil)
 	leaveReq.EXPECT().UpdateStatus(ctx, tx, requestID, "APPROVED", approverID, "ok").Return(nil)
 
 	assert.NoError(t, service.ApproveLeave(ctx, constants.RoleManager, approverID, requestID, "ok"))
+}
+
+// A manager who is neither the requester's manager nor the next approver is refused, and nothing is written.
+func TestApproveLeave_RefusesAnotherTeamsManager(t *testing.T) {
+	ctx := context.Background()
+	leaveReq := mocks.NewLeaveRequestRepository(t)
+	userRepo := mocks.NewUserRepository(t)
+	db := mocks.NewDB(t)
+	tx := mocks.NewTx(t)
+	service := leave_service.NewLeaveApprovalService(ctx, leaveReq, mocks.NewBalanceRepository(t), userRepo, db)
+
+	approverID, employeeID, requestID := int64(2), int64(7), int64(41)
+	db.EXPECT().Begin(ctx).Return(tx, nil)
+	tx.EXPECT().Rollback(ctx).Return(nil)
+	leaveReq.EXPECT().GetByID(ctx, tx, requestID).Return(&models.LeaveRequest{
+		ID: requestID, EmployeeID: employeeID, Status: constants.StatusPending, Days: 2,
+	}, nil)
+	userRepo.EXPECT().GetRole(ctx, tx, employeeID).Return(constants.RoleEmployee, nil)
+	tx.EXPECT().QueryRow(ctx, mock.Anything, requestID, approverID, "LEAVE").Return(allowed(false))
+
+	err := service.ApproveLeave(ctx, constants.RoleManager, approverID, requestID, "ok")
+	assert.ErrorIs(t, err, apperrors.ErrUnauthorizedApprover)
+}
+
+// allowed is the one-column row of the approver check.
+type allowed bool
+
+func (a allowed) Scan(dest ...any) error {
+	*dest[0].(*bool) = bool(a)
+	return nil
 }

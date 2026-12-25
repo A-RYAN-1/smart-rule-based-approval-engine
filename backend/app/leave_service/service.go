@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/ankita-advitot/rule_based_approval_engine/app/escalation"
 	"github.com/ankita-advitot/rule_based_approval_engine/constants"
 	"github.com/ankita-advitot/rule_based_approval_engine/interfaces"
 	"github.com/ankita-advitot/rule_based_approval_engine/models"
@@ -288,6 +289,9 @@ func (s *LeaveApprovalService) ApproveLeave(
 	if err := utils.ValidateApproverRole(role, requesterRole); err != nil {
 		return err
 	}
+	if err := escalation.CheckApprover(ctx, tx, role, approverID, "LEAVE", requestID); err != nil {
+		return err
+	}
 
 	days := leaveReq.Days
 
@@ -354,6 +358,9 @@ func (s *LeaveApprovalService) RejectLeave(
 	}
 
 	if err := utils.ValidateApproverRole(role, requesterRole); err != nil {
+		return err
+	}
+	if err := escalation.CheckApprover(ctx, tx, role, approverID, "LEAVE", requestID); err != nil {
 		return err
 	}
 

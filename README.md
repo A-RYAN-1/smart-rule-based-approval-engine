@@ -124,7 +124,8 @@ whatever a visitor changes with the admin account is undone. You can also sign u
 - **Rules engine**: one rule per request type and grade, stored as JSON conditions such as
   `{"max_days": 3}`, `{"max_amount": 5000}` or `{"max_percent": 10}`. Inside the limit:
   `AUTO_APPROVED`; above it: `PENDING` for the manager.
-- **Approvals**: managers and admins approve or reject pending requests with a comment; employees
+- **Approvals**: managers decide for their own reports and for requests escalated to them, admins for
+  anyone, always with a comment; employees
   can cancel their own pending requests.
 - **Nightly auto-reject** of requests still pending after 7 working days (weekends and admin-set
   holidays skipped), at midnight India time.
@@ -421,7 +422,6 @@ runs the nightly job in-process.
 - Nobody is notified of an escalation yet: the request appears in the next approver's list. It happens once;
   further levels come with approval chains. The steps are tested on Postgres in CI with a moving clock; on the
   live demo the limits and lists were checked on 2026-12-25, but no request there has been old enough to escalate.
-- Any manager can decide any employee's request in the company through the API, not only their own team's.
 - Requests made before 2026-10-22 keep the calendar-day count they were applied with.
 - Requests filed before 2026-11-21 have no stored limit, so their explanation names the rule and says the limit
   was not recorded (checked on the demo, 2026-11-21). The explanation is on the requester's own lists and
@@ -437,7 +437,6 @@ runs the nightly job in-process.
 
 **Planned**
 
-- [ ] Managers decide only for their own reports and requests escalated to them
 - [ ] Home dashboard by role, with the first screens for the organisation data
 - [ ] Audit the pages behind login for accessibility and performance
 - [ ] Responsive layout: collapse the sidebar on narrow screens

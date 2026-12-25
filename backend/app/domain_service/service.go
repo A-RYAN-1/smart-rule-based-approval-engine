@@ -3,6 +3,7 @@ package domain_service
 import (
 	"context"
 
+	"github.com/ankita-advitot/rule_based_approval_engine/app/escalation"
 	"github.com/ankita-advitot/rule_based_approval_engine/constants"
 	"github.com/ankita-advitot/rule_based_approval_engine/interfaces"
 	"github.com/ankita-advitot/rule_based_approval_engine/models"
@@ -218,6 +219,9 @@ func (s *DiscountApprovalService) ApproveDiscount(ctx context.Context, role stri
 	if err := utils.ValidateApproverRole(role, requesterRole); err != nil {
 		return err
 	}
+	if err := escalation.CheckApprover(ctx, tx, role, approverID, "DISCOUNT", requestID); err != nil {
+		return err
+	}
 
 	// Update request
 	err = s.discountReqRepo.UpdateStatus(ctx, tx, requestID, "APPROVED", approverID, comment)
@@ -262,6 +266,9 @@ func (s *DiscountApprovalService) RejectDiscount(ctx context.Context, role strin
 	}
 
 	if err := utils.ValidateApproverRole(role, requesterRole); err != nil {
+		return err
+	}
+	if err := escalation.CheckApprover(ctx, tx, role, approverID, "DISCOUNT", requestID); err != nil {
 		return err
 	}
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/ankita-advitot/rule_based_approval_engine/app/escalation"
 	"github.com/ankita-advitot/rule_based_approval_engine/constants"
 	"github.com/ankita-advitot/rule_based_approval_engine/interfaces"
 	"github.com/ankita-advitot/rule_based_approval_engine/models"
@@ -243,6 +244,9 @@ func (s *ExpenseApprovalService) ApproveExpense(
 	if err := utils.ValidateApproverRole(role, requesterRole); err != nil {
 		return err
 	}
+	if err := escalation.CheckApprover(ctx, tx, role, approverID, "EXPENSE", requestID); err != nil {
+		return err
+	}
 
 	// Deduct balance
 	err = s.balanceRepo.DeductExpenseBalance(ctx, tx, expenseReq.EmployeeID, expenseReq.Amount)
@@ -304,6 +308,9 @@ func (s *ExpenseApprovalService) RejectExpense(
 
 	// 5. Validate approver role
 	if err := utils.ValidateApproverRole(role, requesterRole); err != nil {
+		return err
+	}
+	if err := escalation.CheckApprover(ctx, tx, role, approverID, "EXPENSE", requestID); err != nil {
 		return err
 	}
 

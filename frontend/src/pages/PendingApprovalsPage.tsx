@@ -18,6 +18,7 @@ import {
   TableRow
 } from '@/components/ui/table';
 import { DecisionNote } from '@/components/DecisionNote';
+import { EscalationNote } from '@/components/EscalationNote';
 import {
   Dialog,
   DialogContent,
@@ -254,6 +255,7 @@ export default function PendingApprovalsPage() {
                   <TableRow key={`${request.type}-${request.id}`}>
                     <TableCell>
                       <RequestTypeBadge type={request.type} />
+                      {request.escalation && <p className="mt-1 text-xs font-medium">Escalated</p>}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
@@ -381,6 +383,7 @@ export default function PendingApprovalsPage() {
                 </div>
 
                 <DecisionNote decision={selectedRequest.decision} />
+                <EscalationNote escalation={selectedRequest.escalation} />
 
                 <div className="space-y-2">
                   <Label>Comment (optional)</Label>
@@ -445,6 +448,8 @@ export default function PendingApprovalsPage() {
                     <p>{selectedRequest.reason}</p>
                   </div>
                 </div>
+
+                <EscalationNote escalation={selectedRequest.escalation} />
 
                 <div className="flex gap-2">
                   <Button

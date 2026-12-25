@@ -16,6 +16,7 @@ import (
 	"github.com/ankita-advitot/rule_based_approval_engine/app/auth"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/auto_reject"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/domain_service"
+	"github.com/ankita-advitot/rule_based_approval_engine/app/escalation"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/expense_service"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/holidays"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/leave_service"
@@ -43,9 +44,10 @@ import (
 
 // App is the built application.
 type App struct {
-	Router     *gin.Engine
-	AutoReject interfaces.AutoRejectService
-	Pool       *pgxpool.Pool
+	Router      *gin.Engine
+	AutoReject  interfaces.AutoRejectService
+	Escalations *escalation.Service
+	Pool        *pgxpool.Pool
 }
 
 // New connects to the database, applies migrations, seeds the admin and
@@ -96,6 +98,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	discountService := domain_service.NewDiscountService(ctx, discountRepo, balanceRepo, ruleService, userRepo, db)
 	discountApprovalService := domain_service.NewDiscountApprovalService(ctx, discountRepo, balanceRepo, userRepo, db)
 	autoRejectService := auto_reject.NewAutoRejectService(ctx, leaveRepo, expenseRepo, discountRepo, holidayRepo, db)
+	escalations := escalation.NewService(db, holidayRepo)
 	myRequestsService := my_requests.NewMyRequestsService(ctx, myRequestsRepo)
 
 	var draftProvider rule_drafting.Provider
@@ -144,7 +147,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	router.GET("/health", health)
 	router.GET("/api/health", health)
 
-	// Scheduled trigger for the auto-reject job. Vercel Cron sends
+	// Scheduled trigger for the nightly job: automatic rejection, then escalation. Vercel Cron sends
 	// "Authorization: Bearer <CRON_SECRET>". Disabled without CRON_SECRET.
 	router.GET("/api/cron/auto-reject", func(c *gin.Context) {
 		want := []byte("Bearer " + cfg.CronSecret)
@@ -153,11 +156,15 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 			return
 		}
-		jobs.RunAutoRejectJob(c.Request.Context(), autoRejectService)
+		jobErr := jobs.RunNightlyJob(c.Request.Context(), autoRejectService, escalations)
 		if cfg.DemoMode {
 			if err := seed.ResetDemoRules(c.Request.Context(), db); err != nil {
 				log.Printf("request_id=%s demo rule reset failed: %v", c.GetString("request_id"), err)
 			}
+		}
+		if jobErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"status": "failed"})
+			return
 		}
 		c.JSON(http.StatusOK, gin.H{"status": "done"})
 	})
@@ -178,9 +185,10 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 		authService, leaveService, expenseService, leaveApprovalService, expenseApprovalService,
 		ruleService, myRequestsService, holidayService, reportService, balanceService,
 		autoRejectService, discountService, discountApprovalService, ruleDraftHandler, ruleDryRunHandler, ruleChangesHandler, orgHandler,
+		escalation.NewHandler(escalations),
 	)
 
-	return &App{Router: router, AutoReject: autoRejectService, Pool: pool}, nil
+	return &App{Router: router, AutoReject: autoRejectService, Escalations: escalations, Pool: pool}, nil
 }
 
 // requestID tags each request with an id (from X-Request-Id, or a new one),

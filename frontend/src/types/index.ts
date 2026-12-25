@@ -23,6 +23,13 @@ export interface Decision {
   text: string;
 }
 
+/** Set when nobody decided a request in time and it also went to the next approver. */
+export interface Escalation {
+  at: string;
+  to: string;
+  text: string;
+}
+
 export interface LeaveRequest {
   id: number;
   userId: number;
@@ -35,6 +42,7 @@ export interface LeaveRequest {
   status: RequestStatus;
   statusReason?: string;
   decision?: Decision;
+  escalation?: Escalation;
   createdAt: string;
   updatedAt: string;
 }
@@ -49,6 +57,7 @@ export interface ExpenseRequest {
   status: RequestStatus;
   statusReason?: string;
   decision?: Decision;
+  escalation?: Escalation;
   createdAt: string;
   updatedAt: string;
 }
@@ -62,6 +71,7 @@ export interface DiscountRequest {
   status: RequestStatus;
   statusReason?: string;
   decision?: Decision;
+  escalation?: Escalation;
   createdAt: string;
   updatedAt: string;
 }

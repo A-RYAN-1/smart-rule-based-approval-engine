@@ -9,6 +9,7 @@ import { useAdmin } from '@/hooks/useAdmin';
 import { Navigate } from 'react-router-dom';
 import { StatusBadge, RequestTypeBadge } from '@/components/ui/status-badge';
 import { DecisionNote } from '@/components/DecisionNote';
+import { EscalationNote } from '@/components/EscalationNote';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -420,6 +421,7 @@ export default function MyRequestsPage() {
                   </div>
 
                   <DecisionNote decision={selectedRequest.decision} />
+                  <EscalationNote escalation={selectedRequest.escalation} />
 
                   {(selectedRequest.status === 'approved' || selectedRequest.status === 'rejected') && (
                     <div className="p-5 rounded-2xl bg-primary/5 border border-primary/10">

@@ -5,6 +5,7 @@ import (
 
 	"github.com/ankita-advitot/rule_based_approval_engine/app/auth"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/domain_service"
+	"github.com/ankita-advitot/rule_based_approval_engine/app/escalation"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/expense_service"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/holidays"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/leave_service"
@@ -40,6 +41,7 @@ func Register(
 	ruleDryRunHandler *rule_dryrun.Handler,
 	ruleChangesHandler *rule_changes.Handler,
 	orgHandler *org.Handler,
+	escalationHandler *escalation.Handler,
 ) {
 	// Initialize handlers
 	authHandler := auth.NewAuthHandler(ctx, authService)
@@ -128,6 +130,9 @@ func Register(
 			admin.GET("/rules", ruleHandler.GetRules)
 			admin.PUT("/rules/:id", ruleHandler.UpdateRule)
 			admin.DELETE("/rules/:id", ruleHandler.DeleteRule)
+
+			admin.GET("/escalation-limits", escalationHandler.Get)
+			admin.PUT("/escalation-limits", escalationHandler.Put)
 
 			admin.POST("/holidays", holidayHandler.AddHoliday)
 			admin.GET("/holidays", holidayHandler.GetHolidays)

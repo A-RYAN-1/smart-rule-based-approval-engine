@@ -19,13 +19,13 @@ const (
 	discountQueryGetByID = `SELECT id, employee_id, discount_percentage, reason, status, rule_id, approved_by_id, created_at
 		 FROM discount_requests WHERE id=$1 AND company_id=$2`
 	discountQueryUpdateStatus = `UPDATE discount_requests
-		 SET status=$1, approved_by_id=$2, approval_comment=$3
-		 WHERE id=$4 AND company_id=$5`
+		 SET status=$1, approved_by_id=NULLIF($2::bigint, 0), approval_comment=$3
+		 WHERE id=$4 AND company_id=$5 AND status='PENDING'`
 	discountQueryGetPendingForManager = `
 		SELECT dr.id, dr.employee_id, u.name, dr.discount_percentage, dr.reason, dr.created_at
 		FROM discount_requests dr
 		JOIN users u ON dr.employee_id = u.id
-		WHERE dr.status='PENDING' AND u.manager_id=$1
+		WHERE dr.status='PENDING' AND (u.manager_id=$1 OR EXISTS (SELECT 1 FROM request_escalations e WHERE e.request_type='DISCOUNT' AND e.request_id=dr.id AND e.to_approver_id=$1))
 		ORDER BY dr.created_at DESC
 		LIMIT $2 OFFSET $3
 	`
@@ -39,7 +39,7 @@ const (
 	`
 	discountQueryCancel                 = `UPDATE discount_requests SET status='CANCELLED' WHERE id=$1`
 	discountQueryGetPendingRequests     = "SELECT id, created_at FROM discount_requests WHERE status='PENDING' AND company_id=$1"
-	discountQueryCountPendingForManager = `SELECT COUNT(*) FROM discount_requests dr JOIN users u ON dr.employee_id = u.id WHERE dr.status='PENDING' AND u.manager_id=$1`
+	discountQueryCountPendingForManager = `SELECT COUNT(*) FROM discount_requests dr JOIN users u ON dr.employee_id = u.id WHERE dr.status='PENDING' AND (u.manager_id=$1 OR EXISTS (SELECT 1 FROM request_escalations e WHERE e.request_type='DISCOUNT' AND e.request_id=dr.id AND e.to_approver_id=$1))`
 	discountQueryCountPendingForAdmin   = `SELECT COUNT(*) FROM discount_requests WHERE status='PENDING' AND company_id=$1`
 )
 
@@ -78,12 +78,18 @@ func (r *discountRequestRepository) GetByID(ctx context.Context, tx interfaces.T
 }
 
 func (r *discountRequestRepository) UpdateStatus(ctx context.Context, tx interfaces.Tx, requestID int64, status string, approverID int64, comment string) error {
-	_, err := tx.Exec(
+	tag, err := tx.Exec(
 		ctx,
 		discountQueryUpdateStatus,
 		status, approverID, comment, requestID, utils.CompanyFrom(ctx),
 	)
-	return utils.MapPgError(err)
+	if err != nil {
+		return utils.MapPgError(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return apperrors.ErrDiscountRequestNotPending
+	}
+	return nil
 }
 
 func (r *discountRequestRepository) GetPendingForManager(ctx context.Context, managerID int64, limit, offset int) ([]map[string]interface{}, int, error) {
@@ -133,7 +139,7 @@ func (r *discountRequestRepository) GetPendingForManager(ctx context.Context, ma
 			"created_at":          createdAt.Format(time.RFC3339),
 		})
 	}
-	return result, total, nil
+	return result, total, addEscalations(ctx, r.db, "DISCOUNT", result)
 }
 
 func (r *discountRequestRepository) GetPendingForAdmin(ctx context.Context, limit, offset int) ([]map[string]interface{}, int, error) {
@@ -183,7 +189,7 @@ func (r *discountRequestRepository) GetPendingForAdmin(ctx context.Context, limi
 			"created_at":          createdAt.Format(time.RFC3339),
 		})
 	}
-	return result, total, nil
+	return result, total, addEscalations(ctx, r.db, "DISCOUNT", result)
 }
 
 func (r *discountRequestRepository) Cancel(ctx context.Context, tx interfaces.Tx, requestID int64) error {

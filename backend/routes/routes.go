@@ -42,6 +42,7 @@ func Register(
 	ruleChangesHandler *rule_changes.Handler,
 	orgHandler *org.Handler,
 	escalationHandler *escalation.Handler,
+	decisionsHandler *reports.DecisionsHandler,
 ) {
 	// Initialize handlers
 	authHandler := auth.NewAuthHandler(ctx, authService)
@@ -141,6 +142,7 @@ func Register(
 			// Admin Reports
 			admin.GET("/reports/request-status-distribution", reportHandler.GetRequestStatusDistribution)
 			admin.GET("/reports/requests-by-type", reportHandler.GetRequestsByType)
+			admin.GET("/reports/decisions", decisionsHandler.Get)
 		}
 
 		// Company structure: departments, designations, employees, reporting tree

@@ -2,6 +2,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdmin } from '@/hooks/useAdmin';
 import { StatCard } from '@/components/ui/stat-card';
+import { DecisionReport } from '@/components/reports/DecisionReport';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   BarChart,
@@ -112,6 +113,10 @@ export default function ReportsPage() {
           <h1 className="text-3xl font-bold tracking-tight">Reports & Analytics</h1>
           <p className="text-muted-foreground mt-1">Insights into approval patterns and rule effectiveness</p>
         </div>
+
+        <DecisionReport />
+
+        <h2 className="text-xl font-semibold">All time</h2>
 
         {/* Key Metrics */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

@@ -39,7 +39,7 @@ const adminNav = [
 export function AppSidebar() {
   const { user, logout } = useAuth();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => window.matchMedia?.('(max-width: 768px)').matches ?? false);
 
   if (!user) return null;
 

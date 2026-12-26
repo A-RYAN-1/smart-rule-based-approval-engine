@@ -1616,6 +1616,26 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /api/admin/reports/decisions:
+    get:
+      tags: [Admin]
+      summary: Every request submitted in a date range, how it was decided and by which rule
+      parameters:
+        - { name: from, in: query, required: false, description: 'First day, YYYY-MM-DD. Default 29 days before to', schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: 'Last day, YYYY-MM-DD. Default today', schema: { type: string, format: date } }
+        - { name: format, in: query, required: false, description: 'csv downloads the same rows', schema: { type: string, enum: [csv] } }
+      responses:
+        '200':
+          description: 'summary, top_rules and rows, or the rows as CSV'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: 'Bad dates, a range over 366 days, or more than 5000 requests' }
+
   /api/admin/reports/requests-by-type:
     get:
       tags: [Admin]

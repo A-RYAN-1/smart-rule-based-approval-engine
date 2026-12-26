@@ -81,6 +81,9 @@ func TestDecisionReport(t *testing.T) {
 
 	rule := id(`INSERT INTO rules (request_type, condition, action, grade_id, company_id)
 		VALUES ('EXPENSE', '{"max_amount": 5000}', 'AUTO_APPROVE', $1, $2) RETURNING id`, grade, company)
+	t.Cleanup(func() { // TestMainFlow counts the rules of every company
+		_, _ = app.Pool.Exec(ctx, `DELETE FROM rules WHERE id = $1`, rule)
+	})
 	expense := func(amount int, status, filed string) int64 {
 		return id(`INSERT INTO expense_requests (employee_id, amount, category, reason, status, rule_id, rule_limit, company_id, created_at)
 			VALUES ($1, $2, 'TRAVEL', 'visit', $3, $4, 5000, $5, $6::timestamp) RETURNING id`, emp, amount, status, rule, company, filed)

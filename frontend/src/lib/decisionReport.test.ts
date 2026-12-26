@@ -5,6 +5,7 @@ describe('decision report words', () => {
     it('names a rule by what it allows', () => {
         expect(ruleText({ type: 'LEAVE', rule_id: 1, limit: 3, grade: 'STANDARD', requests: 1, auto_approved: 1 })).toBe('Leave up to 3 days, grade STANDARD');
         expect(ruleText({ type: 'EXPENSE', rule_id: null, limit: null, grade: null, requests: 1, auto_approved: 0 })).toBe('Expense, no rule matched');
+        expect(ruleText({ type: 'LEAVE', rule_id: 1, limit: null, grade: null, requests: 2, auto_approved: 1 })).toBe('Leave rule 1, limit not recorded');
         expect(amountText('EXPENSE', 125000)).toBe('Rs 1,25,000');
     });
     it('says waits and statuses plainly', () => {

@@ -104,7 +104,7 @@ export function DecisionReport() {
                                             <li key={`${rule.type}-${rule.rule_id}`}>
                                                 <div className="flex flex-wrap justify-between gap-2 text-sm">
                                                     <span className="font-medium">{ruleText(rule)}</span>
-                                                    <span className="text-muted-foreground">{rule.requests} requests, {rule.auto_approved} automatic</span>
+                                                    <span className="text-muted-foreground">{rule.requests} {rule.requests === 1 ? 'request' : 'requests'}, {rule.auto_approved} automatic</span>
                                                 </div>
                                                 <div aria-hidden="true" className="mt-1 h-2 rounded-full bg-muted">
                                                     <div className="h-2 rounded-full bg-primary" style={{ width: `${(rule.requests / most) * 100}%` }} />

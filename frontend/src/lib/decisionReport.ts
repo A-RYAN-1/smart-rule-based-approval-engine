@@ -48,7 +48,7 @@ export function amountText(type: Decision['type'], value: number): string {
 
 export function ruleText(rule: RuleVolume): string {
     if (rule.rule_id === null) return `${TYPE_WORD[rule.type]}, no rule matched`;
-    const limit = rule.limit === null ? `rule ${rule.rule_id}` : `up to ${amountText(rule.type, rule.limit)}`;
+    const limit = rule.limit === null ? `rule ${rule.rule_id}, limit not recorded` : `up to ${amountText(rule.type, rule.limit)}`;
     return `${TYPE_WORD[rule.type]} ${limit}${rule.grade ? `, grade ${rule.grade}` : ''}`;
 }
 

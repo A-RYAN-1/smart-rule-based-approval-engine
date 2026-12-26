@@ -36,7 +36,7 @@
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-25 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
+<p align="center"><sub>Last updated: 2026-12-26 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
 
 ---
 
@@ -112,6 +112,9 @@ whatever a visitor changes with the admin account is undone. You can also sign u
     <td colspan="2"><img src="docs/images/admin-escalation.png" alt="Rules page, Escalation card: working days for leave, expense and discount requests, each 3, with a Save limits button"><p align="center"><sub>Admin: how many working days a request may wait before it also goes to the next approver</sub></p></td>
   </tr>
   <tr>
+    <td colspan="2"><img src="docs/images/admin-report.png" alt="Reports page, Decisions section: date range with 7, 30 and 90 day buttons and Export CSV, cards for the share approved by rules, the median wait and requests that went to a person, the busiest rules, and every request"><p align="center"><sub>Admin: what the rules decided in a date range, with the same rows as a CSV for audit</sub></p></td>
+  </tr>
+  <tr>
     <td colspan="2"><img src="docs/images/api-docs.png" alt="Swagger UI at /api/docs listing the 11 organisation operations: departments, designations, employees, manager moves and history, and the reporting tree"><p align="center"><sub>The API reference at /api/docs, here the organisation operations, served by the app and checked against its routes</sub></p></td>
   </tr>
 </table>
@@ -161,6 +164,11 @@ whatever a visitor changes with the admin account is undone. You can also sign u
   written from the handlers and the real responses (the response envelope, roles, statuses, error
   codes). A test compares the document with the registered routes in both directions, so a new route
   without an entry, or an entry without a route, fails CI.
+- **Decision report**: for a date range of up to 366 days, the share of requests the rules approved by
+  themselves, the median wait for the rest, the busiest rules and every request, with a CSV export of
+  the same rows. `GET /api/admin/reports/decisions?from=&to=&format=csv` (admin only, at most 5000
+  requests). Cancelled requests are listed but not counted. Requests decided by a person before
+  2026-12-26 have no recorded decision time, so the median leaves them out and the page says how many.
 - **Admin**: create, edit and disable rules; manage holidays; status and request-type reports; a user
   overview.
 

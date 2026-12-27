@@ -1270,6 +1270,23 @@ paths:
                       data: { $ref: '#/components/schemas/AllRequests' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /api/home:
+    get:
+      tags: [Reports]
+      summary: Home screen cards for the signed-in role
+      description: >-
+        Every role gets its pending requests and the next holidays. A manager adds team_away and
+        inbox; HR adds open_requests and joiners_leavers; CXO adds headcount and turnaround; an
+        admin gets both of the last two sets. Each card has rows and an error flag.
+      responses:
+        '200':
+          description: Cards by name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '401':
+          description: Not signed in
   /api/reports/dashboard:
     get:
       tags: [Reports]

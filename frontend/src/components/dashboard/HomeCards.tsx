@@ -50,7 +50,7 @@ const specs: Record<string, CardSpec> = {
   inbox: { title: 'Waiting for your approval', empty: 'Your inbox is clear.', link: ['/pending-approvals', 'Review'], body: byType },
   team_away: { title: 'Team away today', empty: 'Everyone in your team is in today.', body: (rows) => list(rows, (r) => [String(r.name), `${day(r.from_date)} to ${day(r.to_date)}`]) },
   open_requests: { title: 'Open requests in the company', empty: 'No request is open.', body: byType },
-  joiners_leavers: { title: 'Joiners and leavers, 30 days either side', empty: 'No one is joining or leaving.', body: (rows) => list(rows, (r) => [String(r.name), `${r.kind === 'joiner' ? 'Joins' : 'Leaves'} ${day(r.on_date)}`]) },
+  joiners_leavers: { title: 'Joiners and leavers, 30 days either side', empty: 'No one is joining or leaving.', body: (rows) => list(rows, (r) => [String(r.name), `${r.kind === 'joiner' ? 'Joins' : 'Leaves'} ${day(r.date)}`]) },
   headcount: {
     title: 'Headcount',
     empty: 'No employees yet.',

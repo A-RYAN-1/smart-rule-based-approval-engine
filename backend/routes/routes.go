@@ -8,6 +8,7 @@ import (
 	"github.com/ankita-advitot/rule_based_approval_engine/app/escalation"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/expense_service"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/holidays"
+	"github.com/ankita-advitot/rule_based_approval_engine/app/home"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/leave_service"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/my_requests"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/org"
@@ -41,6 +42,7 @@ func Register(
 	ruleDryRunHandler *rule_dryrun.Handler,
 	ruleChangesHandler *rule_changes.Handler,
 	orgHandler *org.Handler,
+	homeHandler *home.Handler,
 	escalationHandler *escalation.Handler,
 	decisionsHandler *reports.DecisionsHandler,
 ) {
@@ -147,6 +149,9 @@ func Register(
 
 		// Company structure: departments, designations, employees, reporting tree
 		orgHandler.Register(protected.Group("/org"))
+
+		// Home screen cards for the signed-in role
+		protected.GET("/home", homeHandler.Get)
 
 		// My Requests routes (Legacy/General)
 		protected.GET("/my-requests", myRequestsHandler.GetMyRequests)

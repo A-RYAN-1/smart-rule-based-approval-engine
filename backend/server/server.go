@@ -19,6 +19,7 @@ import (
 	"github.com/ankita-advitot/rule_based_approval_engine/app/escalation"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/expense_service"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/holidays"
+	"github.com/ankita-advitot/rule_based_approval_engine/app/home"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/leave_service"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/my_requests"
 	"github.com/ankita-advitot/rule_based_approval_engine/app/org"
@@ -114,6 +115,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	ruleChangesHandler := rule_changes.NewHandler(repositories.NewRuleChangeReader(db))
 
 	orgHandler := org.NewHandler(org.NewStore(db, balanceRepo))
+	homeHandler := home.NewHandler(db)
 
 	router := gin.New()
 	router.Use(requestID(), requestLog(), gin.CustomRecovery(recovered))
@@ -184,7 +186,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	routes.Register(ctx, router,
 		authService, leaveService, expenseService, leaveApprovalService, expenseApprovalService,
 		ruleService, myRequestsService, holidayService, reportService, balanceService,
-		autoRejectService, discountService, discountApprovalService, ruleDraftHandler, ruleDryRunHandler, ruleChangesHandler, orgHandler,
+		autoRejectService, discountService, discountApprovalService, ruleDraftHandler, ruleDryRunHandler, ruleChangesHandler, orgHandler, homeHandler,
 		escalation.NewHandler(escalations), reports.NewDecisionsHandler(db),
 	)
 

@@ -29,6 +29,23 @@ describe('HomeCards', () => {
     expect(screen.queryByText('Headcount')).not.toBeInTheDocument();
   });
 
+  // Row shapes copied from what GET /api/home sends for the cards that carry dates.
+  it('writes the dates of holidays, people away, joiners and leavers', async () => {
+    vi.mocked(getHomeCards).mockResolvedValue({
+      holidays: { rows: [{ date: '2027-01-01', description: 'New Year' }], error: false },
+      team_away: { rows: [{ name: 'Ann', from_date: '2026-12-28', to_date: '2026-12-29' }], error: false },
+      joiners_leavers: { rows: [{ name: 'Priya', kind: 'joiner', date: '2026-12-22' }], error: false },
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter><HomeCards names={['holidays', 'team_away', 'joiners_leavers']} /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Joins 22 Dec')).toBeInTheDocument();
+    expect(screen.getByText('28 Dec to 29 Dec')).toBeInTheDocument();
+    expect(screen.getByText('1 Jan')).toBeInTheDocument();
+  });
+
   it('offers a retry when the request fails', async () => {
     vi.mocked(getHomeCards).mockRejectedValue(new Error('down'));
     wrap();

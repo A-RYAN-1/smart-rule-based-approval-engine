@@ -163,6 +163,9 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 			if err := seed.ResetDemoRules(c.Request.Context(), db); err != nil {
 				log.Printf("request_id=%s demo rule reset failed: %v", c.GetString("request_id"), err)
 			}
+			if err := seed.ResetDemoData(c.Request.Context(), db); err != nil {
+				log.Printf("request_id=%s demo data reset failed: %v", c.GetString("request_id"), err)
+			}
 		}
 		if jobErr != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"status": "failed"})

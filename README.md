@@ -32,11 +32,11 @@
 
 <p align="center">
   <a href="https://smart-rule-based-approval-engine.vercel.app">
-    <img src="docs/images/employee-dashboard.png" width="90%" alt="Employee dashboard: request counts by status, quick actions, recent activity and request distribution">
+    <img src="docs/images/employee-dashboard.png" width="90%" alt="Employee Home screen: leave, expense and discount balances, pending requests, holidays and recent activity">
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-26 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
+<p align="center"><sub>Last updated: 2026-12-28 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
 
 ---
 
@@ -120,6 +120,13 @@ whatever a visitor changes with the admin account is undone. You can also sign u
 </table>
 
 ## Features
+
+- **Home screen by role**: balances with Apply buttons, my pending requests and upcoming holidays for everyone;
+  an approval inbox and team away today for managers; open requests, joiners and leavers, headcount and median
+  time to a decision for HR, CXO and admin. `GET /api/home` returns only the cards the role may see, and each
+  card has its own empty and error state. On a phone the sidebar is a menu:
+
+  <img src="docs/images/home-phone.png" width="260" alt="Manager Home screen on a phone">
 
 - **Three request types**: leave (working days, from and to inclusive; weekends and admin-set
   holidays are not counted), expense (amount and
@@ -445,9 +452,8 @@ runs the nightly job in-process.
 
 **Planned**
 
-- [ ] Home dashboard by role, with the first screens for the organisation data
+- [ ] Screens for the organisation data
 - [ ] Audit the pages behind login for accessibility and performance
-- [ ] Responsive layout: collapse the sidebar on narrow screens
 
 ## Contributors
 

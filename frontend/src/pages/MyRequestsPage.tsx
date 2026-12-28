@@ -199,7 +199,7 @@ export default function MyRequestsPage() {
             <CardContent className="p-0">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                 <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as 'all' | RequestType); setStatusFilter('all'); setCurrentPage(1); }} className="w-full lg:w-auto">
-                  <TabsList className="bg-muted/50 p-1 h-11 border border-border/50">
+                  <TabsList className="bg-muted/50 p-1 h-11 max-w-full justify-start overflow-x-auto border border-border/50">
                     <TabsTrigger value="all" className="px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">All Types</TabsTrigger>
                     <TabsTrigger value="leave" className="px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">Leaves</TabsTrigger>
                     <TabsTrigger value="expense" className="px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">Expenses</TabsTrigger>
@@ -207,10 +207,10 @@ export default function MyRequestsPage() {
                   </TabsList>
                 </Tabs>
 
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2 min-w-0">
                   {/* <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground px-1">Status Filter</p> */}
                   <Tabs value={statusFilter} onValueChange={(v) => { setStatusFilter(v as 'all' | RequestStatus); setCurrentPage(1); }} className="w-full lg:w-auto">
-                    <TabsList className="bg-muted/50 p-1 h-11 border border-border/50">
+                    <TabsList className="bg-muted/50 p-1 h-11 max-w-full justify-start overflow-x-auto border border-border/50">
                       <TabsTrigger value="all" className="px-5 data-[state=active]:bg-background data-[state=active]:shadow-sm">All Status</TabsTrigger>
                       <TabsTrigger value="pending" className="px-5 data-[state=active]:bg-background data-[state=active]:shadow-sm">Pending</TabsTrigger>
                       <TabsTrigger value="approved" className="px-5 data-[state=active]:bg-background data-[state=active]:shadow-sm text-status-approved">Approved</TabsTrigger>

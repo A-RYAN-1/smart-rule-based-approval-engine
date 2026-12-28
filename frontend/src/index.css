@@ -38,11 +38,11 @@
     --radius: 0.5rem;
 
     /* Status colors */
-    --status-pending: 38 92% 50%;
+    --status-pending: 32 95% 33%;
     --status-pending-bg: 38 92% 95%;
-    --status-approved: 142 76% 36%;
+    --status-approved: 142 76% 27%;
     --status-approved-bg: 142 76% 95%;
-    --status-rejected: 0 84% 60%;
+    --status-rejected: 0 74% 44%;
     --status-rejected-bg: 0 84% 95%;
     --status-cancelled: 215 16% 47%;
     --status-cancelled-bg: 210 20% 96%;
@@ -100,6 +100,9 @@
     --input: 222 47% 20%;
     --ring: 221 83% 53%;
 
+    --status-pending: 38 92% 50%;
+    --status-approved: 142 76% 36%;
+    --status-rejected: 0 84% 60%;
     --status-pending-bg: 38 92% 15%;
     --status-approved-bg: 142 76% 15%;
     --status-rejected-bg: 0 84% 15%;

@@ -36,10 +36,12 @@ const adminNav = [
   { title: 'Holidays', url: '/admin/holidays', icon: CalendarDays },
 ];
 
-export function AppSidebar() {
+export function AppSidebar({ drawer = false }: { drawer?: boolean }) {
   const { user, logout } = useAuth();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(() => window.matchMedia?.('(max-width: 768px)').matches ?? false);
+  const [isCollapsed, setCollapsed] = useState(false);
+  // Inside the phone menu the sidebar is always open.
+  const collapsed = !drawer && isCollapsed;
 
   if (!user) return null;
 
@@ -50,7 +52,7 @@ export function AppSidebar() {
     <aside
       className={cn(
         "h-full bg-sidebar text-sidebar-foreground flex flex-col transition-all duration-300 border-r border-sidebar-border",
-        collapsed ? "w-16" : "w-64"
+        drawer ? "w-full border-r-0" : collapsed ? "w-16" : "w-64"
       )}
     >
       {/* Header */}
@@ -64,14 +66,17 @@ export function AppSidebar() {
               <span className="font-semibold text-sm">ApprovalGenie</span>
             </div>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setCollapsed(!collapsed)}
-            className="text-sidebar-foreground hover:bg-sidebar-accent h-8 w-8"
-          >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-          </Button>
+          {!drawer && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              onClick={() => setCollapsed(!collapsed)}
+              className="text-sidebar-foreground hover:bg-sidebar-accent h-8 w-8"
+            >
+              {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            </Button>
+          )}
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-export type UserRole = 'employee' | 'manager' | 'admin';
+export type UserRole = 'employee' | 'manager' | 'admin' | 'hr' | 'cxo';
 
 export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'auto_approved' | 'auto_rejected';
 

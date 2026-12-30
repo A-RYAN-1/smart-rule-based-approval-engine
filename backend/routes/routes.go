@@ -45,6 +45,7 @@ func Register(
 	homeHandler *home.Handler,
 	escalationHandler *escalation.Handler,
 	decisionsHandler *reports.DecisionsHandler,
+	ledgerHandler *domain_service.LedgerHandler,
 ) {
 	// Initialize handlers
 	authHandler := auth.NewAuthHandler(ctx, authService)
@@ -163,5 +164,6 @@ func Register(
 
 		// Balance routes
 		protected.GET("/balances", balanceHandler.GetBalances)
+		protected.GET("/balances/leave-ledger", ledgerHandler.GetLeaveLedger)
 	}
 }

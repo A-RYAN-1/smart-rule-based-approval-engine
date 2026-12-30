@@ -4,6 +4,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLeaves } from '@/hooks/useLeaves';
 import { useBalances } from '@/hooks/useBalances';
+import { LeaveHistory } from '@/components/balances/LeaveHistory';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -147,6 +148,8 @@ export default function LeaveRequestPage() {
             </div>
           </CardContent>
         </Card>
+
+        <LeaveHistory />
 
         {/* Leave Request Form */}
         <Card>

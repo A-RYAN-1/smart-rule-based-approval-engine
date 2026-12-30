@@ -36,7 +36,7 @@
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-28 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
+<p align="center"><sub>Last updated: 2026-12-30 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
 
 ---
 
@@ -93,7 +93,7 @@ whatever a visitor changes with the admin account is undone. You can also sign u
 <table>
   <tr>
     <td width="50%"><img src="docs/images/login.png" alt="Sign-in page with the demo accounts listed"><p align="center"><sub>Sign in, with the demo accounts listed</sub></p></td>
-    <td width="50%"><img src="docs/images/leave-request.png" alt="Leave request form with the employee's leave balance"><p align="center"><sub>Leave request with the live balance</sub></p></td>
+    <td width="50%"><img src="docs/images/leave-request.png" alt="Leave page with the balance, its history of entries and the request form"><p align="center"><sub>Leave request with the live balance</sub></p></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/pending-approvals.png" alt="Manager's approve dialog for a 10-day leave, with the line Sent to a person: 10 days is over the limit of 3 days set by a rule"><p align="center"><sub>Manager: a request the rules sent for review, with the limit that sent it</sub></p></td>
@@ -128,6 +128,8 @@ whatever a visitor changes with the admin account is undone. You can also sign u
 
   <img src="docs/images/home-phone.png" width="260" alt="Manager Home screen on a phone">
 
+- **Balance history**: every change to a leave balance is a ledger entry naming the request that caused it,
+  written by a database trigger so no path can change a balance silently. Accrual and leave types are not built yet.
 - **Three request types**: leave (working days, from and to inclusive; weekends and admin-set
   holidays are not counted), expense (amount and
   category) and discount (percentage), each with a balance per employee.

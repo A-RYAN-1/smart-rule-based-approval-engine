@@ -190,7 +190,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 		authService, leaveService, expenseService, leaveApprovalService, expenseApprovalService,
 		ruleService, myRequestsService, holidayService, reportService, balanceService,
 		autoRejectService, discountService, discountApprovalService, ruleDraftHandler, ruleDryRunHandler, ruleChangesHandler, orgHandler, homeHandler,
-		escalation.NewHandler(escalations), reports.NewDecisionsHandler(db),
+		escalation.NewHandler(escalations), reports.NewDecisionsHandler(db), domain_service.NewLedgerHandler(db),
 	)
 
 	return &App{Router: router, AutoReject: autoRejectService, Escalations: escalations, Pool: pool}, nil

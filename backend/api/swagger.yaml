@@ -756,6 +756,13 @@ paths:
                       data: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /api/balances/leave-ledger:
+    get:
+      tags: [Balances]
+      summary: The caller's leave balance history, newest first (50 entries)
+      responses:
+        '200':
+          description: Entries with kind (OPENING, ALLOCATION, TAKEN, RETURNED), delta, balance_after and the leave request that caused each, when one did
   /api/balances:
     get:
       tags: [Balances]

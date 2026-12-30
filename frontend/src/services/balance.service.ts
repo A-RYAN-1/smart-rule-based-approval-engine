@@ -13,7 +13,22 @@ export interface RawBalances {
     discount?: RawBucket;
 }
 
+export interface LedgerEntry {
+    id: number;
+    kind: 'OPENING' | 'ALLOCATION' | 'TAKEN' | 'RETURNED';
+    delta: number;
+    balance_after: number;
+    from_date: string | null;
+    to_date: string | null;
+    created_at: string;
+}
+
 export const balanceService = {
+    async getLeaveLedger(): Promise<LedgerEntry[]> {
+        const response = await api.get<unknown>('/balances/leave-ledger');
+        return unwrap<LedgerEntry[]>(response.data);
+    },
+
     async getUnifiedBalances(): Promise<UnifiedBalances> {
         const response = await api.get<unknown>('/balances');
         const data = unwrap<RawBalances>(response.data);

@@ -35,6 +35,8 @@ import { RuleProposal } from '@/components/RuleProposal';
 import { EscalationLimits } from '@/components/EscalationLimits';
 import { RuleHistory } from '@/components/RuleHistory';
 
+const gradeOf = (rule: ApprovalRule) => rule.gradeName ?? `Grade ${rule.gradeId}`;
+
 export default function RulesManagementPage() {
   const { user } = useAuth();
   const {
@@ -300,7 +302,7 @@ export default function RulesManagementPage() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="secondary" className="font-normal">
-                          {rule.gradeName ?? `Grade ${rule.gradeId}`}
+                          {gradeOf(rule)}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -311,6 +313,7 @@ export default function RulesManagementPage() {
                       </TableCell>
                       <TableCell>
                         <Switch
+                          aria-label={`${rule.requestType} rule for ${gradeOf(rule)} is active`}
                           checked={rule.isActive}
                           onCheckedChange={() => toggleRule(rule)}
                         />
@@ -319,6 +322,7 @@ export default function RulesManagementPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Edit the ${rule.requestType} rule for ${gradeOf(rule)}`}
                           onClick={() => handleEditRule(rule)}
                         >
                           <Edit className="h-4 w-4" />
@@ -326,6 +330,7 @@ export default function RulesManagementPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Delete the ${rule.requestType} rule for ${gradeOf(rule)}`}
                           onClick={() => handleDeleteRule(rule.id)}
                         >
                           <Trash2 className="h-4 w-4 text-destructive" />

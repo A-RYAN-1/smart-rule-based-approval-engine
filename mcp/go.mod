@@ -2,6 +2,8 @@ module github.com/A-RYAN-1/smart-rule-based-approval-engine/mcp
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	github.com/getkin/kin-openapi v0.133.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1

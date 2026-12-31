@@ -41,7 +41,8 @@ func (g *gemini) answer(ctx context.Context, s *mcp.ClientSession, ask string, u
 	for _, t := range list.Tools {
 		declared = append(declared, map[string]any{"name": t.Name, "description": t.Description, "parametersJsonSchema": t.InputSchema})
 	}
-	text := system
+	india := time.FixedZone("IST", 5*3600+1800) // the demo company's timezone
+	text := system + "\nToday is " + time.Now().In(india).Format("2006-01-02") + "."
 	if more := s.InitializeResult().Instructions; more != "" {
 		text += "\n\n" + more
 	}

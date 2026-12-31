@@ -354,6 +354,7 @@ components:
           example: { max_amount: 5000 }
         action: { type: string, enum: [AUTO_APPROVE], example: AUTO_APPROVE }
         grade_id: { type: integer, format: int64, example: 1 }
+        grade_name: { type: string, readOnly: true, description: Set when rules are listed. }
         active: { type: boolean }
 
     RuleDraftRequest:

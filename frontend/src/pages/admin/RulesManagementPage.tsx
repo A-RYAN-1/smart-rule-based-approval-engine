@@ -31,6 +31,7 @@ import { RequestType, ApprovalRule, RuleCondition } from '@/types';
 import { Navigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { RuleDrafter } from '@/components/RuleDrafter';
+import { RuleProposal } from '@/components/RuleProposal';
 import { EscalationLimits } from '@/components/EscalationLimits';
 import { RuleHistory } from '@/components/RuleHistory';
 
@@ -211,6 +212,11 @@ export default function RulesManagementPage() {
           </div>
         </div>
 
+        <RuleProposal
+          rules={rules}
+          onConfirm={(rule) => addRule(rule as Partial<ApprovalRule>) as Promise<void>}
+        />
+
         <RuleDrafter
           onConfirm={(rule) => addRule(rule as Partial<ApprovalRule>) as Promise<void>}
         />
@@ -294,7 +300,7 @@ export default function RulesManagementPage() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="secondary" className="font-normal">
-                          {rule.gradeId === 1 ? 'Employee' : rule.gradeId === 2 ? 'Manager' : rule.gradeId === 3 ? 'Admin' : `Grade ${rule.gradeId}`}
+                          {rule.gradeName ?? `Grade ${rule.gradeId}`}
                         </Badge>
                       </TableCell>
                       <TableCell>

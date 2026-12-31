@@ -5,26 +5,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { adminService, RuleDraft } from '@/services/admin.service';
 import { apiErrorMessage } from '@/lib/api';
-import { RequestType } from '@/types';
-import { RuleDryRun } from '@/components/RuleDryRun';
-
-const FIELD_LABEL: Record<string, string> = {
-  max_days: 'Longest leave (working days)',
-  max_amount: 'Largest amount (rupees)',
-  max_percent: 'Largest discount (percent)',
-};
+import { ConfirmedRule, RuleReview } from '@/components/RuleReview';
 
 const MAX_SENTENCE = 300;
 
 interface RuleDrafterProps {
   /** Saves the confirmed rule through the ordinary rules endpoint. */
-  onConfirm: (rule: {
-    requestType: RequestType;
-    condition: Record<string, number>;
-    action: 'AUTO_APPROVE';
-    gradeId: number;
-    isActive: boolean;
-  }) => Promise<void>;
+  onConfirm: (rule: ConfirmedRule) => Promise<void>;
 }
 
 /**
@@ -64,26 +51,6 @@ export function RuleDrafter({ onConfirm }: RuleDrafterProps) {
     }
   };
 
-  const confirm = async () => {
-    if (!draft) return;
-    setBusy(true);
-    try {
-      await onConfirm({
-        requestType: draft.rule.request_type.toLowerCase() as RequestType,
-        condition: draft.rule.condition,
-        action: 'AUTO_APPROVE',
-        gradeId: draft.rule.grade_id,
-        isActive: true,
-      });
-      setDraft(null);
-      setSentence('');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const { change } = draft ?? {};
-
   return (
     <Card>
       <CardHeader>
@@ -122,33 +89,15 @@ export function RuleDrafter({ onConfirm }: RuleDrafterProps) {
           </p>
         )}
 
-        {draft && change && (
-          <div className="space-y-3 rounded-md border p-4" aria-live="polite">
-            <p className="text-sm font-medium">
-              {draft.rule.request_type} rule for {draft.grade_name}
-            </p>
-            <p className="text-sm text-muted-foreground">{FIELD_LABEL[change.field] ?? change.field}</p>
-            <p className="text-lg">
-              {change.before === null ? (
-                <>
-                  <span className="text-muted-foreground">no rule yet</span> to <strong>{change.after}</strong>
-                </>
-              ) : (
-                <>
-                  <span className="text-muted-foreground">{change.before}</span> to <strong>{change.after}</strong>
-                </>
-              )}
-            </p>
-            <RuleDryRun key={JSON.stringify(draft.rule)} rule={draft.rule} />
-            <div className="flex gap-2">
-              <Button onClick={() => void confirm()} disabled={busy}>
-                Confirm and save
-              </Button>
-              <Button variant="outline" onClick={() => setDraft(null)} disabled={busy}>
-                Discard
-              </Button>
-            </div>
-          </div>
+        {draft && (
+          <RuleReview
+            draft={draft}
+            onConfirm={onConfirm}
+            onDone={() => {
+              setDraft(null);
+              setSentence('');
+            }}
+          />
         )}
       </CardContent>
     </Card>

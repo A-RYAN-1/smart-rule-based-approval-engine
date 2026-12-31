@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,6 +15,8 @@ export default function AuthPage() {
   const [isLoading, setIsLoading] = useState(false);
   const { login, register, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  // Set by ProtectedRoute, so always a path of this app.
+  const home: string = useLocation().state?.from ?? '/dashboard';
   const { toast } = useToast();
 
   // Login form
@@ -37,7 +39,7 @@ export default function AuthPage() {
   }, []);
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={home} replace />;
   }
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -67,7 +69,7 @@ export default function AuthPage() {
         title: 'Welcome back!',
         description: 'You have successfully logged in.',
       });
-      navigate('/dashboard');
+      navigate(home);
     } catch (error) {
       toast({
         title: 'Login failed',
@@ -107,7 +109,7 @@ export default function AuthPage() {
         title: 'Account created!',
         description: 'Welcome to ApprovalGenie.',
       });
-      navigate('/dashboard');
+      navigate(home);
     } catch (error) {
       toast({
         title: 'Registration failed',

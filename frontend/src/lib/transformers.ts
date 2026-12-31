@@ -157,5 +157,6 @@ export const transformApprovalRule = (data: RawRecord): ApprovalRule => ({
     priority: num(data.priority) || 1,
     isActive: Boolean(data.active ?? data.isActive ?? true),
     gradeId: num(data.grade_id ?? data.gradeId) || undefined,
+    gradeName: str(data.grade_name) || undefined,
     createdAt: firstString(data, ['timestamp', 'createdAt']),
 });

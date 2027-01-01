@@ -134,6 +134,25 @@ func TestDecisionReport(t *testing.T) {
 		t.Fatalf("rows and rules: %s", rec.Body)
 	}
 
+	// Without dates the range ends on the company's today. At any moment at least one of these two
+	// zones, 26 hours apart, is on another date than the server.
+	for _, zone := range []string{"Pacific/Kiritimati", "Etc/GMT+12"} {
+		if _, err := app.Pool.Exec(ctx, `UPDATE companies SET timezone = $1 WHERE id = $2`, zone, company); err != nil {
+			t.Fatal(err)
+		}
+		loc, err := time.LoadLocation(zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := fmt.Sprintf(`"to":%q`, time.Now().In(loc).Format(time.DateOnly))
+		if rec := get("/api/admin/reports/decisions", adminT); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("default range in %s: want %s in %.200s", zone, want, rec.Body)
+		}
+	}
+	if _, err := app.Pool.Exec(ctx, `UPDATE companies SET timezone = 'Asia/Kolkata' WHERE id = $1`, company); err != nil {
+		t.Fatal(err)
+	}
+
 	csv := get(path+"&format=csv", adminT)
 	if csv.Code != http.StatusOK || strings.Count(csv.Body.String(), "\n") != 4 || !strings.Contains(csv.Header().Get("Content-Disposition"), "decisions_2026-11-01_to_2026-11-30.csv") {
 		t.Fatalf("csv: %d %s", csv.Code, csv.Body)

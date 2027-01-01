@@ -1,0 +1,83 @@
+name: MCP evaluation
+
+# Asks a real model the same tasks with the designed tools and with tools generated from the API
+# file (docs/mcp-server.md). Run by hand, or by pushing an eval/ branch, because it spends the free
+# quota. The engine and its database live only inside this job.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Gemini model
+        default: gemini-3.1-flash-lite
+      runs:
+        description: Times each task is asked
+        default: '2'
+  push:
+    branches: ['eval/**']
+
+permissions:
+  contents: read
+
+concurrency: mcp-eval
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: approval
+          POSTGRES_PASSWORD: approval
+          POSTGRES_DB: approval_eval
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U approval"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://approval:approval@localhost:5432/approval_eval?sslmode=disable
+      JWT_SECRET: evaluation-only-secret-0123456789abcdef
+      CRON_SECRET: evaluation-only
+      SEED_ADMIN_PASSWORD: evaluation-admin
+      SEED_MANAGER_PASSWORD: evaluation-manager
+      SEED_EMPLOYEE_PASSWORD: evaluation-employee
+      DEMO_MODE: "true"
+      COOKIE_SECURE: "false"
+      RUN_CRON: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: mcp/go.mod
+          cache-dependency-path: |
+            backend/go.sum
+            mcp/go.sum
+      - name: Start the engine
+        run: |
+          (cd backend && go build -o /tmp/engine ./cmd/server)
+          /tmp/engine > /tmp/engine.log 2>&1 &
+          for i in $(seq 30); do curl -sf localhost:8080/health && exit 0; sleep 1; done
+          cat /tmp/engine.log; exit 1
+      - name: Build
+        working-directory: mcp
+        run: go build -o /tmp/eval ./eval
+      - name: Smoke tasks
+        working-directory: mcp
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: /tmp/eval -smoke -out /tmp/smoke.json -model "${{ inputs.model || 'gemini-3.1-flash-lite' }}"
+      - name: Held-out tasks
+        working-directory: mcp
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -o pipefail
+          /tmp/eval -out /tmp/result.json -runs "${{ inputs.runs || '2' }}" -model "${{ inputs.model || 'gemini-3.1-flash-lite' }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mcp-eval
+          path: |
+            /tmp/result.json
+            /tmp/smoke.json

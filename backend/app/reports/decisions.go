@@ -176,9 +176,9 @@ func CSV(rows []Decision) string {
 }
 
 // reportRange reads from and to (YYYY-MM-DD, both included). The default is the
-// last 30 days up to now.
-func reportRange(from, to string, now time.Time) (string, string, error) {
-	end := now
+// last 30 days up to today.
+func reportRange(from, to string, today time.Time) (string, string, error) {
+	end := today
 	if to != "" {
 		t, err := time.Parse(time.DateOnly, to)
 		if err != nil {
@@ -260,7 +260,14 @@ func (h *DecisionsHandler) Get(c *gin.Context) {
 		handleReportError(c, apperrors.ErrAdminOnly)
 		return
 	}
-	from, to, err := reportRange(c.Query("from"), c.Query("to"), time.Now())
+	// The rows are dated in the company's timezone, so the default range ends on its today, not the server's.
+	var today time.Time
+	if err := h.db.QueryRow(c.Request.Context(), `SELECT (now() AT TIME ZONE timezone)::date FROM companies WHERE id = $1`,
+		utils.CompanyFrom(c.Request.Context())).Scan(&today); err != nil {
+		handleReportError(c, utils.MapPgError(err))
+		return
+	}
+	from, to, err := reportRange(c.Query("from"), c.Query("to"), today)
 	if err != nil {
 		response.Error(c, http.StatusUnprocessableEntity, err.Error(), nil)
 		return

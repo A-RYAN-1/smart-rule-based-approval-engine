@@ -123,6 +123,7 @@ export interface ApprovalRule {
   priority: number;
   isActive: boolean;
   gradeId?: number;
+  gradeName?: string;
   createdAt?: string;
 }
 

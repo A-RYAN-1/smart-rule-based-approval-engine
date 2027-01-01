@@ -9,3 +9,4 @@ backend/database/migrations
 backend/repositories/migrations/*.sql
 backend/generate_hashes.go
 *.exe
+mcp

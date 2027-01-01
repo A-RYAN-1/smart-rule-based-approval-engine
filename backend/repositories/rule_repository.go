@@ -24,8 +24,8 @@ const (
 	ruleQueryCreate = `INSERT INTO rules (request_type, condition, action, grade_id, active, company_id)
 		 VALUES ($1, $2, $3, $4, $5, $6)
 		 RETURNING id`
-	ruleQueryGetAll = `SELECT id, request_type, condition, action, grade_id, active
-		 FROM rules WHERE company_id=$1 ORDER BY id`
+	ruleQueryGetAll = `SELECT r.id, r.request_type, r.condition, r.action, r.grade_id, COALESCE(g.name, ''), r.active
+		 FROM rules r LEFT JOIN grades g ON g.id=r.grade_id WHERE r.company_id=$1 ORDER BY r.id`
 	ruleQueryUpdate = `UPDATE rules
 		 SET request_type=$1,
 		     condition=$2,
@@ -135,6 +135,7 @@ func (r *ruleRepository) GetAll(ctx context.Context) ([]models.Rule, error) {
 			&conditionJSON,
 			&rule.Action,
 			&rule.GradeID,
+			&rule.GradeName,
 			&rule.Active,
 		); err != nil {
 			return nil, utils.MapPgError(err)

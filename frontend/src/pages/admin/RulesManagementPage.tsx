@@ -31,8 +31,11 @@ import { RequestType, ApprovalRule, RuleCondition } from '@/types';
 import { Navigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { RuleDrafter } from '@/components/RuleDrafter';
+import { RuleProposal } from '@/components/RuleProposal';
 import { EscalationLimits } from '@/components/EscalationLimits';
 import { RuleHistory } from '@/components/RuleHistory';
+
+const gradeOf = (rule: ApprovalRule) => rule.gradeName ?? `Grade ${rule.gradeId}`;
 
 export default function RulesManagementPage() {
   const { user } = useAuth();
@@ -211,6 +214,11 @@ export default function RulesManagementPage() {
           </div>
         </div>
 
+        <RuleProposal
+          rules={rules}
+          onConfirm={(rule) => addRule(rule as Partial<ApprovalRule>) as Promise<void>}
+        />
+
         <RuleDrafter
           onConfirm={(rule) => addRule(rule as Partial<ApprovalRule>) as Promise<void>}
         />
@@ -294,7 +302,7 @@ export default function RulesManagementPage() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="secondary" className="font-normal">
-                          {rule.gradeId === 1 ? 'Employee' : rule.gradeId === 2 ? 'Manager' : rule.gradeId === 3 ? 'Admin' : `Grade ${rule.gradeId}`}
+                          {gradeOf(rule)}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -305,6 +313,7 @@ export default function RulesManagementPage() {
                       </TableCell>
                       <TableCell>
                         <Switch
+                          aria-label={`${rule.requestType} rule for ${gradeOf(rule)} is active`}
                           checked={rule.isActive}
                           onCheckedChange={() => toggleRule(rule)}
                         />
@@ -313,6 +322,7 @@ export default function RulesManagementPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Edit the ${rule.requestType} rule for ${gradeOf(rule)}`}
                           onClick={() => handleEditRule(rule)}
                         >
                           <Edit className="h-4 w-4" />
@@ -320,6 +330,7 @@ export default function RulesManagementPage() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Delete the ${rule.requestType} rule for ${gradeOf(rule)}`}
                           onClick={() => handleDeleteRule(rule.id)}
                         >
                           <Trash2 className="h-4 w-4 text-destructive" />

@@ -36,7 +36,7 @@
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-30 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
+<p align="center"><sub>Last updated: 2027-01-01 &middot; Live in production on free tiers (Vercel and Neon)</sub></p>
 
 ---
 
@@ -106,6 +106,9 @@ whatever a visitor changes with the admin account is undone. You can also sign u
     <td colspan="2"><img src="docs/images/admin-rule-draft.png" alt="A drafted rule shown as a before and after, a Test before saving step with three typed values and their decisions, and Confirm and save and Discard buttons"><p align="center"><sub>Admin: a sentence becomes a draft (expense limit for grade 1, 5000 to 8000); Test before saving decides typed values and recent requests under the saved rule and the draft; nothing is saved until Confirm</sub></p></td>
   </tr>
   <tr>
+    <td colspan="2"><img src="docs/images/admin-rule-proposal.png" alt="Rules page opened from a link, with a Review a proposed change card: expense rule for Grade 2, 10000 to 12500, the test result 1 more approved, and Confirm and save and Discard buttons"><p align="center"><sub>Admin: a change proposed by an AI client through the MCP server, tested against recent requests; nothing is saved until Confirm</sub></p></td>
+  </tr>
+  <tr>
     <td colspan="2"><img src="docs/images/admin-rule-history.png" alt="Rules page, Change history card: each entry names the admin, the rule and the limit before and after, with the time"><p align="center"><sub>Admin: who changed which limit, newest first, from the audit rows written with each rule edit</sub></p></td>
   </tr>
   <tr>
@@ -157,6 +160,11 @@ whatever a visitor changes with the admin account is undone. You can also sign u
   grade 2"; a language model proposes one rule, which is checked against the grade limits and shown as
   a before and after. Nothing is saved until the admin confirms. Off unless `GEMINI_API_KEY` is set;
   see [docs/rule-drafting.md](docs/rule-drafting.md).
+- **MCP server**: an AI client (an editor or a desktop assistant) can read the rules, pending requests and
+  decisions, and try a new limit. It has no tool that saves: a change ends in a link that an admin opens, tests and
+  confirms. On 24 held-out tasks asked twice, the same model was right 44 of 48 times with these five tools and 36 of
+  48 with tools generated from the API document, and read 2,350 input tokens per task against 15,845 (medians,
+  `gemini-3.1-flash-lite`, 2026-12-31). Setup, misses and limits are in [docs/mcp-server.md](docs/mcp-server.md).
 - **Rule dry run**: before saving a draft, an admin tests it. `POST /api/admin/rules/dry-run` decides values the
   admin types and the newest 200 real requests of that type and grade under the rule saved today and under
   the draft, with the same decision function the request flow uses, and returns how many more or fewer
@@ -285,6 +293,7 @@ backend/
   migrations/                SQL migrations, embedded into the binary
   seed/                      creates the seed accounts; demo logins and the demo rule reset
   pkg/                       middleware (JWT, roles), errors, responses, utils
+mcp/                         MCP server over the public API, a module of its own; eval/ holds its evaluation
 frontend/src/
   pages/                     dashboard, request forms, my requests, approvals, admin pages
   services/, lib/api.ts      typed API client
@@ -428,6 +437,9 @@ runs the nightly job in-process.
 - Rule drafting scored 49 of 50 on a 50-sentence set written by one author (2026-11-09, prompt v2); that
   shows the approach works, not a production accuracy figure. It uses a free model tier with a daily cap,
   so it can answer "limit reached" on a busy day.
+- The MCP server runs on the user's machine with one admin account; a hosted one would need OAuth. Text planted in a
+  request could not change data, but in 2 of 11 such runs the model proposed the planted limit, so the admin must read
+  a proposal before confirming it.
 - The dry run replays the newest 200 requests of a grade as they were asked, so it shows what the rule
   would have decided then; it does not model balances, overlap or approver rules, and a grade with no
   history shows only the typed values.
@@ -443,9 +455,8 @@ runs the nightly job in-process.
 - Requests filed before 2026-11-21 have no stored limit, so their explanation names the rule and says the limit
   was not recorded (checked on the demo, 2026-11-21). The explanation is on the requester's own lists and
   the combined pending list; the per-type pending lists do not carry it.
-- Lighthouse and accessibility checks cover the sign-in page only; the pages behind login have not been audited.
-  At 390 px wide the fixed sidebar leaves about 70 px for the page (measured 2026-12-06), so the app is built
-  for desktop widths today.
+- Lighthouse covers the sign-in page only. Of the pages behind login, only the rules page has been checked for
+  accessibility (axe on the live site, 2027-01-01: one finding, a skipped heading level).
 - The API reference describes status codes and field names from the handlers and the demo's real
   responses (2026-11-13), not generated examples. The three `/my` list routes always return the first
   10 rows; use `/api/my-requests?type=` for paging. Swagger UI loads its script and styles from
@@ -455,7 +466,7 @@ runs the nightly job in-process.
 **Planned**
 
 - [ ] Screens for the organisation data
-- [ ] Audit the pages behind login for accessibility and performance
+- [ ] Audit the other pages behind login for accessibility and performance
 
 ## Contributors
 
